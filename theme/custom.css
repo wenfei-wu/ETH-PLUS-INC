@@ -1,0 +1,64 @@
+:root {
+    --content-max-width: 1180px;
+}
+
+html {
+    font-family: "Sarasa Mono SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+.content main {
+    max-width: var(--content-max-width);
+}
+
+code,
+pre,
+.hljs {
+    font-family: "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Cascadia Mono", Consolas, monospace;
+}
+
+pre {
+    overflow-x: auto;
+    line-height: 1.35;
+}
+
+table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    min-width: 6rem;
+    vertical-align: top;
+}
+
+blockquote {
+    margin-left: 0;
+    padding: 0.1rem 1rem;
+    border-left: 0.25rem solid var(--quote-border);
+}
+
+.mermaid {
+    margin: 1.5rem auto;
+    overflow-x: auto;
+    text-align: center;
+}
+
+.mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+@media print {
+    .content main {
+        max-width: none;
+    }
+
+    table {
+        display: table;
+        width: 100%;
+    }
+}

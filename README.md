@@ -1,145 +1,34 @@
-# 高通量以太网在网计算规范：GitHub mdBook 发布仓库
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="inc-v1.2/assets/eth-plus-dark.png">
+  <img src="inc-v1.2/assets/eth-plus.png" alt="高通量以太网联盟 ETH+ Consortium" width="300">
+</picture>
 
-本目录可以直接作为一个独立 GitHub 仓库发布。它将三份在网计算规范构建为可搜索、可导航、适合公众阅读的 mdBook，并通过 GitHub Actions 自动部署到 GitHub Pages。
+# ETH-PLUS-INC
 
-## 目录结构
+**高通量以太网（ETH+）协议 · 在网计算（In-Network Collective，INC）技术规范**
 
-```text
-发布/
-├── .github/workflows/deploy-pages.yml  # 自动构建和部署
-├── book.toml                           # mdBook 配置
-├── src/
-│   ├── SUMMARY.md                      # 阅读目录
-│   ├── README.md                       # 网站首页
-│   ├── 01-overview-data-plane.md       # 第 1 册发布副本
-│   ├── 02-cluster-control-plane.md      # 第 2 册发布副本
-│   └── 03-switch-control-plane.md       # 第 3 册发布副本
-├── theme/                              # 中文样式与 Mermaid 渲染
-└── scripts/
-    ├── build.ps1                       # 本地构建/预览
-    └── validate.ps1                    # 发布前 Markdown 检查
-```
+文档版本 v1.2 · 2026年10月18日 · 高通量以太网联盟（ETH+ Consortium）
 
-`src` 中三份规范由联盟 2026 年 11 月 18 日 Word 稿转换而来，本仓库发布时以这些 Markdown 文件为准。
+ETH+ INC 让以太网交换机在转发报文的同时完成集合通信中的规约和复制。以 AllReduce 为例，各主机的数据沿聚合树上行，交换机逐级规约，根节点再把结果沿树复制给全部成员。
 
-## 一、本地准备
+**[阅读 v1.2 技术总览](inc-v1.2/README.md)**　·　[系统组成](inc-v1.2/README.md#系统组成)　·　[三种实现模式](inc-v1.2/README.md#三种交换机实现模式)　·　[通信组的生命周期](inc-v1.2/README.md#通信组的生命周期)
 
-### 1. 安装 Git
+> **English summary.** ETH+ INC specifies in-network collectives (AllReduce, Reduce, Broadcast and derived primitives) over standard RoCEv2 Ethernet. The three volumes cover the data plane, the cluster controller with its OpenINC protocol, and the on-switch agent. The documents are in Chinese.
 
-确认命令可用：
+## 从这里开始
 
-```powershell
-git --version
-```
+| 分册 | 规定什么 | 主要读者 |
+| --- | --- | --- |
+| [第 1 册　概况和数据平面](inc-v1.2/docs/01-data-plane.md) | 体系结构、编程接口、报文格式、查询表，三种交换机实现模式的流程、算法和参数 | 交换芯片、通信库、网卡开发者 |
+| [第 2 册　控制平面（集群）](inc-v1.2/docs/02-cluster-control.md) | 控制器 IncManager 的子系统和状态模型，OpenINC 协议，通信组的创建与销毁，放置策略，容错 | 控制器、集群调度和运维开发者 |
+| [第 3 册　控制平面（交换机）](inc-v1.2/docs/03-switch-control.md) | 交换机代理 IncAgent 的三个模块，配置如何经 SONiC 风格的数据库下发到芯片，故障上报和读回 | 交换机操作系统、SAI 和驱动开发者 |
 
-### 2. 安装 Rust 与 mdBook
+第一次阅读，建议先看第 1 册的[系统体系结构](inc-v1.2/docs/01-data-plane.md#21-系统体系结构)和[服务模型](inc-v1.2/docs/01-data-plane.md#22-服务模型)。三册共用这两节定义的聚合树、边、流和端点。
 
-先安装 Rust 工具链，再安装与工作流一致的 mdBook 版本：
+## 反馈
 
-```powershell
-cargo install mdbook --version 0.5.1 --locked
-mdbook --version
-```
+发现错误或有修改建议，请提交 [Issue](https://github.com/ETH-PLUS/ETH-PLUS-INC/issues)，并注明文档版本、分册和节号。
 
-### 3. 本地预览
+## 版权
 
-先运行发布检查：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\validate.ps1
-```
-
-再启动本地预览：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Serve
-```
-
-mdBook 默认在本机启动预览服务，并在文件变化后自动重建。仅构建静态网站时运行：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
-```
-
-生成结果位于 `book/`，该目录已被 `.gitignore` 排除，不需要提交。
-
-## 二、创建 GitHub 仓库
-
-目标仓库为 `git@github.com:wenfei-wu/ETH-PLUS-INC.git`。
-
-在 GitHub 网站创建空仓库时：
-
-1. 不要勾选自动创建 README、`.gitignore` 或 License；
-2. 若规范暂不适合完全公开，先创建 Private 仓库；
-3. 对外公开前，由联盟确认版权、许可协议、版本状态和联系渠道。
-
-然后在本目录执行：
-
-```powershell
-git init
-git branch -M main
-git add .
-git commit -m "Publish ETH+ INC specifications with mdBook"
-git remote add origin git@github.com:wenfei-wu/ETH-PLUS-INC.git
-git push -u origin main
-```
-
-## 三、启用 GitHub Pages
-
-首次推送后，在仓库网页中操作：
-
-1. 打开 **Settings → Pages**；
-2. 在 **Build and deployment** 下，将 **Source** 选择为 **GitHub Actions**；
-3. 打开 **Actions** 页面，等待 `Deploy mdBook to GitHub Pages` 工作流完成；
-4. 部署完成后，Pages 页面会显示站点地址。
-
-项目仓库的默认地址通常是：
-
-```text
-https://wenfei-wu.github.io/ETH-PLUS-INC/
-```
-
-## 四、后续更新流程
-
-每次更新三份 Markdown 规范后：
-
-```powershell
-cd <本仓库目录>
-git diff --check
-git diff
-git add src
-git commit -m "Update INC specifications"
-git push
-```
-
-推送到 `main` 后，GitHub Actions 会自动重新构建并更新网站。
-
-## 五、发布前检查清单
-
-- [ ] 三份文档首页的版本号与日期正确；
-- [ ] 文档中没有 `【】` 待处理标注；
-- [ ] 三册之间的节号、图号和术语引用一致；
-- [ ] 未包含内部路径、个人信息、密钥或未公开合作信息；
-- [ ] GitHub 仓库的公开范围符合联盟要求；
-- [ ] 已确认版权声明和开源/阅读许可；
-- [ ] GitHub Actions 构建成功；
-- [ ] 桌面和移动浏览器均可阅读，表格可横向滚动；
-- [ ] ASCII 字符图在网页中对齐。
-
-## 六、常见问题
-
-### GitHub Actions 报 mdBook 安装失败
-
-重新运行工作流；若 mdBook 版本已下架或 Rust 依赖发生变化，统一修改 `deploy-pages.yml` 和 `scripts/build.ps1` 中的版本号。
-
-### 页面显示 404
-
-确认 Settings → Pages 的 Source 已选择 GitHub Actions，并检查 Actions 中 deploy job 是否成功。仓库改名后，Pages 地址也会变化。
-
-### 中文字符图没有对齐
-
-本站优先使用更纱黑体等中西文等宽字体；读者设备没有该字体时会回退。正式校验仍建议使用已安装 Sarasa Mono SC 的桌面环境。
-
-### 为什么不提交 book 目录
-
-`book/` 是构建产物，由 GitHub Actions 每次重新生成。仓库只保存规范源文件、配置和自动化脚本，避免生成文件污染版本历史。
+Copyright © 2026 ETH+ Consortium. All rights reserved.

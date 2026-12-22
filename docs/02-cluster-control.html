@@ -1,0 +1,3292 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 2 册　控制平面（集群） · ETH+ 在网计算规范 v1.2</title>
+<link rel="stylesheet" href="reader.css"><script defer src="index-data.js"></script><script defer src="reader.js"></script></head>
+<body id="top"><header><div class="bar">
+<button id="menu" aria-controls="side" aria-expanded="false">目录</button>
+<a class="logo" href="index.html"><img src="assets/eth-plus.png" alt="高通量以太网联盟 ETH+ Consortium" width="205" height="41"></a>
+<span class="version">INC　v1.2</span>
+<button id="find" aria-label="搜索全部三册"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="M13 13L18 18"/></svg>搜索<span>全部三册</span><kbd>/</kbd></button>
+<button id="print">打印本页</button><a class="git" href="https://github.com/ETH-PLUS/ETH-PLUS-INC">GitHub ↗</a></div></header>
+<div class="grid"><aside id="side"><nav aria-label="切换分册"><a href="index.html"><span>⌂</span>技术总览</a><a href="01-data-plane.html"><span>01</span>概况和数据平面</a><a href="02-cluster-control.html" aria-current="page"><span>02</span>控制平面（集群）</a><a href="03-switch-control.html"><span>03</span>控制平面（交换机）</a></nav><b>本页目录</b><nav class="toc" aria-label="章节"><a class="h2" href="#目录">目录</a><a class="h2" href="#插图索引">插图索引</a><a class="h2" href="#1-范围与术语">1 范围与术语</a><a class="h3" href="#11-范围">1.1 范围</a><a class="h3" href="#12-术语">1.2 术语</a><a class="h2" href="#2-系统架构与整体工作流程">2 系统架构与整体工作流程</a><a class="h3" href="#21-系统组件">2.1 系统组件</a><a class="h3" href="#22-incmanager-的子系统">2.2 IncManager 的子系统</a><a class="h3" href="#23-incmanager-的状态">2.3 IncManager 的状态</a><a class="h3" href="#24-工作流程系统初始化">2.4 工作流程：系统初始化</a><a class="h3" href="#25-工作流程运行时通信组创建">2.5 工作流程：运行时通信组创建</a><a class="h3" href="#26-工作流程运行时通信组销毁">2.6 工作流程：运行时通信组销毁</a><a class="h2" href="#3-openinc-子系统">3 OpenINC 子系统</a><a class="h3" href="#31-openinc-协议">3.1 OpenINC 协议</a><a class="h3" href="#32-子系统状态">3.2 子系统状态</a><a class="h3" href="#33-子系统服务及工作流程">3.3 子系统服务及工作流程</a><a class="h2" href="#4-网络管理子系统">4 网络管理子系统</a><a class="h3" href="#41-子系统状态">4.1 子系统状态</a><a class="h3" href="#42-子系统服务及工作流程">4.2 子系统服务及工作流程</a><a class="h2" href="#5-用户策略子系统参考设计">5 用户策略子系统（参考设计）</a><a class="h3" href="#51-策略一边不重叠树edge-disjoint-tree">5.1 策略一：边不重叠树（Edge-Disjoint Tree）</a><a class="h3" href="#52-策略二空间复用spatial-multiplexing">5.2 策略二：空间复用（Spatial Multiplexing）</a><a class="h3" href="#53-策略三时间复用temporal-multiplexing">5.3 策略三：时间复用（Temporal Multiplexing）</a><a class="h3" href="#54-三类策略对比">5.4 三类策略对比</a><a class="h2" href="#6-系统稳健性">6 系统稳健性</a><a class="h3" href="#61-配置与状态一致性检查">6.1 配置与状态一致性检查</a><a class="h3" href="#62-故障检测和转移">6.2 故障检测和转移</a><a class="h2" href="#7-系统实现方法参考">7 系统实现方法参考</a><a class="h3" href="#71-openinc-协议">7.1 OpenINC 协议</a><a class="h3" href="#72-消息发布与订阅">7.2 消息发布与订阅</a><a class="h3" href="#73-持久状态存储redis-与-inc_db">7.3 持久状态存储：Redis 与 INC_DB</a><a class="h2" href="#8-安全与多租户隔离">8 安全与多租户隔离</a><a class="h2" href="#9-参数与默认值">9 参数与默认值</a><a class="h2" href="#10-与其他两份规范的接口">10 与其他两份规范的接口</a><a class="h2" href="#11-参考文献">11 参考文献</a></nav></aside>
+<main><div class="eyebrow">ETH+　 /　 INC　 /　 第 2 册　控制平面（集群）<a href="https://github.com/ETH-PLUS/ETH-PLUS-INC/blob/main/inc-v1.2/docs/02-cluster-control.md">查看原文 ↗</a></div>
+<article><h1 id="在网计算第-2-册控制平面集群">在网计算　第 2 册　控制平面（集群）</h1>
+<p class="metadata">高通量以太网协议 v1.2　ETH+ In-Network Collective　2026年10月18日</p>
+<p><a href="index.html">三册总览</a>　<a href="01-data-plane.html">第 1 册 概况和数据平面</a>　<a href="03-switch-control.html">第 3 册 控制平面（交换机）</a></p>
+<p><strong>本册导读</strong>　<a href="#2-%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%95%B4%E4%BD%93%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B">控制器架构</a>　<a href="#3-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F">OpenINC</a>　<a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F">网络管理</a>　<a href="#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7">系统稳健性</a>　<a href="#7-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83">实现参考</a></p>
+<h2 id="目录">目录<a href="#%E7%9B%AE%E5%BD%95" class="anchor" aria-label="本节链接"></a></h2>
+<ul>
+<li><a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></li>
+<li><a href="#1-%E8%8C%83%E5%9B%B4%E4%B8%8E%E6%9C%AF%E8%AF%AD">1 范围与术语</a></li>
+<li><a href="#2-%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%95%B4%E4%BD%93%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B">2 系统架构与整体工作流程</a></li>
+<li><a href="#3-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F">3 OpenINC 子系统</a></li>
+<li><a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F">4 网络管理子系统</a></li>
+<li><a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">5 用户策略子系统（参考设计）</a></li>
+<li><a href="#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7">6 系统稳健性</a></li>
+<li><a href="#7-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83">7 系统实现方法参考</a></li>
+<li><a href="#8-%E5%AE%89%E5%85%A8%E4%B8%8E%E5%A4%9A%E7%A7%9F%E6%88%B7%E9%9A%94%E7%A6%BB">8 安全与多租户隔离</a></li>
+<li><a href="#9-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC">9 参数与默认值</a></li>
+<li><a href="#10-%E4%B8%8E%E5%85%B6%E4%BB%96%E4%B8%A4%E4%BB%BD%E8%A7%84%E8%8C%83%E7%9A%84%E6%8E%A5%E5%8F%A3">10 与其他两份规范的接口</a></li>
+<li><a href="#11-%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE">11 参考文献</a></li>
+</ul>
+<h2 id="插图索引">插图索引<a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>图号</th>
+<th>内容</th>
+<th>放大</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#%E5%9B%BE-1-%E7%B3%BB%E7%BB%9F%E7%BB%84%E4%BB%B6%E4%B8%8E%E4%B8%A4%E7%B1%BB%E4%BF%A1%E9%81%93">图 1</a></td>
+<td>控制信道与数据信道</td>
+<td><a href="assets/figures/inc-2-01.svg">SVG</a></td>
+</tr>
+<tr>
+<td><a href="#%E5%9B%BE-2-incmanager-%E7%9A%84%E5%9B%9B%E4%B8%AA%E5%AD%90%E7%B3%BB%E7%BB%9F">图 2</a></td>
+<td>IncManager 子系统</td>
+<td><a href="assets/figures/inc-2-02.svg">SVG</a></td>
+</tr>
+<tr>
+<td><a href="#%E5%9B%BE-3-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96%E5%BB%BA%E8%BF%9E%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">图 3</a></td>
+<td>建连与拓扑发现</td>
+<td><a href="assets/figures/inc-2-03.svg">SVG</a></td>
+</tr>
+<tr>
+<td><a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a></td>
+<td>创建与双侧配置</td>
+<td><a href="assets/figures/inc-2-04.svg">SVG</a></td>
+</tr>
+<tr>
+<td><a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a></td>
+<td>销毁与逆序回收</td>
+<td><a href="assets/figures/inc-2-05.svg">SVG</a></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="1-范围与术语">1 范围与术语<a href="#1-%E8%8C%83%E5%9B%B4%E4%B8%8E%E6%9C%AF%E8%AF%AD" class="anchor" aria-label="本节链接"></a></h2>
+<h3 id="11-范围">1.1 范围<a href="#11-%E8%8C%83%E5%9B%B4" class="anchor" aria-label="本节链接"></a></h3>
+<p>本册规定在网计算（In-Network Collective，INC）系统的集群控制平面。内容包括控制器 IncManager 的子系统划分、IncManager 与主机侧通信库 CommLib 及交换机侧代理 IncAgent 之间的 OpenINC 协议，以及通信组从创建到销毁的工作流程。</p>
+<p><strong>三册分工</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>册</th>
+<th>规定内容</th>
+<th>不规定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 1 册<a href="01-data-plane.html">《概况和数据平面》</a></td>
+<td>报文格式、三种模式的转发与聚合语义、查询表 / 上下文 / 资源块的抽象语义</td>
+<td>抽象对象的配置方法</td>
+</tr>
+<tr>
+<td>本册《控制平面（集群）》</td>
+<td>抽象对象的配置责任方、协议及顺序；控制器内部子系统划分</td>
+<td>抽象对象在芯片上的实现</td>
+</tr>
+<tr>
+<td>第 3 册<a href="03-switch-control.html">《控制平面（交换机）》</a></td>
+<td>上述抽象在单台交换机上的配置对象模型与下发（SONiC / SAI 风格）</td>
+<td>集群级放置与分配</td>
+</tr>
+</tbody>
+</table>
+</div><p>数据面报文语义、交换芯片实现和具体编程语言绑定超出本册范围。协议采用 RPC 接口和消息结构描述。<a href="#7-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83">第 7 节</a>给出实现方法参考。</p>
+<h3 id="12-术语">1.2 术语<a href="#12-%E6%9C%AF%E8%AF%AD" class="anchor" aria-label="本节链接"></a></h3>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IncManager</td>
+<td>集中式控制器，由四个子系统构成（<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>）</td>
+</tr>
+<tr>
+<td>IncAgent</td>
+<td>交换机侧控制代理，维护本机 INC 抽象并与 IncManager 交互</td>
+</tr>
+<tr>
+<td>CommLib</td>
+<td>主机侧集合通信库，通信组的申请方与使用方，同时持有端侧状态</td>
+</tr>
+<tr>
+<td>OpenINC</td>
+<td>本册定义的控制协议，一套协议对两类对端：IncAgent 连接与 CommLib 连接</td>
+</tr>
+<tr>
+<td>IncTree</td>
+<td>一个通信组的聚合树，见<a href="01-data-plane.html#22-%E6%9C%8D%E5%8A%A1%E6%A8%A1%E5%9E%8B">《概况和数据平面》2.2 节</a></td>
+</tr>
+<tr>
+<td>GID</td>
+<td>通信组全局标识，由 IncManager 分配</td>
+</tr>
+<tr>
+<td>查询表 / 上下文 / 资源块</td>
+<td>交换机上的三类可配置抽象，见 <a href="#31-openinc-%E5%8D%8F%E8%AE%AE">3.1 节</a></td>
+</tr>
+<tr>
+<td>物理状态 / 配置状态 / 视图状态</td>
+<td>状态事件子系统存储的三类状态，见 <a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a></td>
+</tr>
+<tr>
+<td>状态事件子系统</td>
+<td>IncManager 内唯一保存持久状态的子系统，兼作子系统间的消息总线，见 <a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a></td>
+</tr>
+<tr>
+<td>消息类型</td>
+<td>子系统间总线消息的类型，按"工作流程前缀 + 语义名"命名（<code>INIT_NodeJoin</code>、<code>CRT_GroupCfg</code> …），见 <a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>定义二与 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a></td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="2-系统架构与整体工作流程">2 系统架构与整体工作流程<a href="#2-%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%95%B4%E4%BD%93%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B" class="anchor" aria-label="本节链接"></a></h2>
+<h3 id="21-系统组件">2.1 系统组件<a href="#21-%E7%B3%BB%E7%BB%9F%E7%BB%84%E4%BB%B6" class="anchor" aria-label="本节链接"></a></h3>
+<h4 id="图-1-系统组件与两类信道">图 1 系统组件与两类信道<a href="#%E5%9B%BE-1-%E7%B3%BB%E7%BB%9F%E7%BB%84%E4%BB%B6%E4%B8%8E%E4%B8%A4%E7%B1%BB%E4%BF%A1%E9%81%93" class="anchor" aria-label="本节链接"></a></h4>
+<p><a href="assets/figures/inc-2-01.svg" title="打开原图"><img src="assets/figures/inc-2-01.svg" alt="第 2 册图 1 · 控制信道与数据信道" width="449" height="270"></a></p>
+<p><a href="assets/figures/inc-2-01.svg">放大查看图 1（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
+<details>
+<summary>展开图 1 的 LaTeX TikZ 源码</summary>
+<pre><code class="language-latex">\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+
+\tikzset{
+  &gt;=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  basebox/.style={draw=boxStroke, fill=boxFill, rounded corners=2pt, line width=0.9pt, align=center, minimum height=7.5mm},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum height=7.5mm},
+  databox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=1pt, align=center, minimum height=7.5mm},
+  grpbox/.style={draw=grpStroke, fill=grpFill, rounded corners=3pt, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.95pt, -&gt;},
+  solidbi/.style={draw=lineCol, line width=0.95pt, &lt;-&gt;},
+}
+\begin{document}
+
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % Top IncManager
+  \node[ctrlbox, minimum width=4.4cm, minimum height=0.9cm, font=\sffamily\small\bfseries] (im) at (5.5, 5.85) {(1) IncManager};
+
+  % Left Host box
+  \draw[grpbox, line width=1pt] (0.0, 0.85) rectangle (4.3, 4.4);
+  \node[font=\sffamily\small\bfseries, text=textCol, anchor=west] at (0.25, 4.05) {Host};
+  \node[ctrlbox, minimum width=3.2cm, minimum height=0.8cm] (cl) at (2.15, 3.2) {(2) CommLib};
+  \node[databox, minimum width=3.2cm, minimum height=0.8cm] (nic) at (2.15, 1.5) {RoCE NIC};
+  \draw[solidarr, line width=0.95pt] (cl.south) -- (nic.north) node[midway, right=3pt, font=\ttfamily\footnotesize] {verbs};
+
+  % Right Switch box
+  \draw[grpbox, line width=1pt] (6.7, 0.85) rectangle (11.0, 4.4);
+  \node[font=\sffamily\small\bfseries, text=textCol, anchor=west] at (6.95, 4.05) {Switch};
+  \node[ctrlbox, minimum width=3.2cm, minimum height=0.8cm] (ia) at (8.85, 3.2) {(3) IncAgent};
+  \node[databox, minimum width=3.2cm, minimum height=0.8cm] (ie) at (8.85, 1.5) {IncEngine};
+  \draw[solidarr, line width=0.95pt] (ia.south) -- (ie.north) node[midway, right=3pt, font=\ttfamily\footnotesize] {SAI};
+
+  % Control channels (a) and (b)
+  \draw[solidbi, line width=1pt] ($(im.south)+(-1.1,0)$) -- ++(0,-0.45) -| (cl.north)
+    node[pos=0.35, above=1pt, font=\sffamily\footnotesize] {(a) OpenINC};
+  \draw[solidbi, line width=1pt] ($(im.south)+(1.1,0)$) -- ++(0,-0.45) -| (ia.north)
+    node[pos=0.35, above=1pt, font=\sffamily\footnotesize] {(b) OpenINC};
+
+  % Bottom data channel (4) RoCEv2
+  \draw[solidbi, line width=1.1pt, draw=dataStroke] (nic.south) -- ++(0,-0.85) -| (ie.south)
+    node[pos=0.25, fill=white, inner sep=4pt, font=\sffamily\footnotesize\bfseries, text=dataText] {(4) RoCEv2};
+\end{tikzpicture}
+
+\end{document}
+</code></pre>
+</details>
+<details>
+<summary>展开图 1 的等宽原图</summary>
+<pre><code class="language-text">                     ┌──────────────────────┐
+                     │      IncManager      │  ......... (1)
+                     └────┬────────────┬────┘
+       (a)┌───────────────┘            └─────────────┐(b)
+          │                                          │
+┌─────────┼─────────┐                      ┌─────────┼─────────┐
+│  Host   │         │                      │ Switch  │         │
+│ ┌───────▼───────┐ │                      │ ┌───────▼───────┐ │
+│ │    CommLib    │ │  .... (2)            │ │    IncAgent   │ │  .... (3)
+│ └───────┬───────┘ │                      │ └───────┬───────┘ │
+│         │ verbs   │                      │         │ SAI     │
+│ ┌───────▼───────┐ │                      │ ┌───────▼───────┐ │
+│ │    RoCE NIC   │ │                      │ │   IncEngine   │ │
+│ └───────┬───────┘ │                      │ └───────┬───────┘ │
+└─────────┼─────────┘                      └─────────┼─────────┘
+          └───────────────── RoCEv2 ─────────────────┘            .... (4)
+</code></pre>
+</details>
+<ul>
+<li><strong>(1)</strong> IncManager：集中式控制器，由四个子系统构成（<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>）</li>
+<li><strong>(a)</strong> CommLib 连接：建组/入组/离组申请，以及端侧配置下发（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）</li>
+<li><strong>(b)</strong> IncAgent 连接：能力上报、LLDP 收发、规则下发、配置读取（<a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a>–<a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6 节</a>）</li>
+<li><strong>(2)</strong> CommLib：主机侧通信库，持有通信组的端侧状态</li>
+<li><strong>(3)</strong> IncAgent：交换机侧代理，维护本机查询表 / 上下文 / 资源块</li>
+<li><strong>(4)</strong> RoCEv2 数据通道：见<a href="01-data-plane.html">《概况和数据平面》</a>；IncAgent 到芯片见<a href="03-switch-control.html">《控制平面（交换机）》</a>，本册均不涉及</li>
+</ul>
+<p><strong>职责边界</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+<th>不做</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CommLib</td>
+<td>向应用提供集合通信原语；申请与销毁通信组；按 IncManager 下发的端侧配置建立 RDMA 连接与端侧窗口状态</td>
+<td>放置决策</td>
+</tr>
+<tr>
+<td>IncAgent</td>
+<td>维护本机 INC 抽象（查询表规则、上下文、资源块）；上报能力与端口；按指令收发 LLDP；接收规则并经<a href="03-switch-control.html">《控制平面（交换机）》</a>下发到芯片</td>
+<td>自主决策（不支持 fail-standalone）</td>
+</tr>
+<tr>
+<td>IncManager</td>
+<td>全局唯一决策者：收集拓扑与资源、接纳建组申请、计算放置与分配、下发规则并配置主机</td>
+<td>——</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="22-incmanager-的子系统">2.2 IncManager 的子系统<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F" class="anchor" aria-label="本节链接"></a></h3>
+<p>IncManager 由四个子系统构成：三个不保存持久状态的业务子系统（OpenINC 子系统、网络管理子系统、用户策略子系统），加一个只保存状态、只传递消息、不含业务逻辑的状态事件子系统。三个业务子系统之间不直接交互，一律经状态事件子系统读写状态或收发消息。</p>
+<h4 id="图-2-incmanager-的四个子系统">图 2 IncManager 的四个子系统<a href="#%E5%9B%BE-2-incmanager-%E7%9A%84%E5%9B%9B%E4%B8%AA%E5%AD%90%E7%B3%BB%E7%BB%9F" class="anchor" aria-label="本节链接"></a></h4>
+<p><a href="assets/figures/inc-2-02.svg" title="打开原图"><img src="assets/figures/inc-2-02.svg" alt="第 2 册图 2 · IncManager 子系统" width="595" height="413"></a></p>
+<p><a href="assets/figures/inc-2-02.svg">放大查看图 2（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
+<details>
+<summary>展开图 2 的 LaTeX TikZ 源码</summary>
+<pre><code class="language-latex">\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  &gt;=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  basebox/.style={draw=boxStroke, fill=boxFill, rounded corners=2pt, line width=0.9pt, align=center, minimum height=7.5mm},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum height=7.5mm},
+  databox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=1pt, align=center, minimum height=7.5mm},
+  grpbox/.style={draw=grpStroke, fill=grpFill, rounded corners=3pt, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.95pt, -&gt;},
+  solidbi/.style={draw=lineCol, line width=0.95pt, &lt;-&gt;},
+  dasharr/.style={draw=lineCol, line width=0.9pt, dashed, -&gt;},
+  dashbi/.style={draw=lineCol, line width=0.9pt, dashed, &lt;-&gt;},
+  dotline/.style={draw=grpStroke, line width=0.8pt, densely dotted},
+}
+\begin{document}
+
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % Outer IncManager box
+  \draw[grpbox, line width=1.1pt] (-0.35, 0.7) rectangle (14.4, 8.7);
+  \node[font=\sffamily\normalsize\bfseries, text=textCol] at (7.025, 8.32) {IncManager};
+
+  % Left 3 business subsystems
+  \node[basebox, minimum width=5.6cm, minimum height=1.85cm, align=center] (pol) at (2.8, 6.75)
+    {\textbf{(3) Policy Subsystem (pluggable)}\\[2pt]{\footnotesize\ttfamily placement + resource alloc}\\{\footnotesize\ttfamily EDT / spatial / temporal}};
+
+  \node[basebox, minimum width=5.6cm, minimum height=1.85cm, align=center] (net) at (2.8, 4.35)
+    {\textbf{(2) Network Management Subsystem}\\[2pt]{\footnotesize\ttfamily topology, rules, orchestration}\\{\footnotesize\ttfamily sole mediator, no state}};
+
+  \node[databox, minimum width=5.6cm, minimum height=1.55cm, align=center] (oi) at (2.8, 1.95)
+    {\textbf{(1) OpenINC Subsystem}\\[2pt]{\footnotesize\ttfamily connections only (no state r/w)}};
+
+  % Right: State &amp; Event Subsystem
+  \draw[draw=ctrlStroke, fill=ctrlFill!55, rounded corners=3pt, line width=1pt] (8.7, 1.1) rectangle (14.0, 7.75);
+  \node[font=\sffamily\small\bfseries, text=ctrlText] at (11.35, 7.4) {(4) State \&amp; Event Subsystem};
+
+  \node[draw=ctrlStroke, fill=white, rounded corners=2pt, line width=0.85pt, minimum width=4.75cm, align=left, inner sep=5pt, font=\ttfamily\scriptsize, text=textCol] (store) at (11.35, 4.85)
+    {\textbf{PHY}\ \ PhysicalNode, NodePort, Link\\[3pt]
+     \textbf{CFG}\ \ GroupRequest, IncTree, ...,\\
+     \ \ \ \ \ HostRule\\[3pt]
+     \textbf{VIEW} NodeRuleView, NodeSramView,\\
+     \ \ \ \ \ LinkLoadView\\[3pt]
+     \textbf{TXN}\ \ changesets};
+
+  \node[ctrlbox, minimum width=4.75cm, minimum height=1.05cm, align=center] (bus) at (11.35, 1.95)
+    {\textbf{MessageBus}\\{\footnotesize\ttfamily pub / sub}};
+
+  % Arrows: Policy &lt;-&gt; State &amp; Event
+  \draw[solidarr] ($(pol.east)+(0, 0.55)$) -- ($(8.7, 7.3)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {read PHY, VIEW};
+  \draw[solidarr] ($(pol.east)+(0, 0.0)$) -- ($(8.7, 6.75)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {write CFG txn};
+  \draw[dashbi] ($(pol.east)+(0, -0.55)$) -- ($(8.7, 6.2)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {pub / sub};
+
+  % Arrows: NetMgmt &lt;-&gt; State &amp; Event
+  \draw[solidarr] ($(net.east)+(0, 0.55)$) -- ($(8.7, 4.9)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {write PHY, CFG};
+  \draw[solidarr] ($(net.east)+(0, 0.0)$) -- ($(8.7, 4.35)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {read CFG, TXN};
+  \draw[dashbi] ($(net.east)+(0, -0.55)$) -- ($(8.7, 3.8)$) node[midway, above=-1pt, font=\ttfamily\scriptsize] {pub / sub};
+
+  % Arrows: OpenINC &lt;-&gt; MessageBus ONLY
+  \draw[dashbi] (oi.east) -- (bus.west) node[midway, above=1pt, font=\ttfamily\scriptsize] {pub / sub};
+
+  % Bottom Southbound RPC
+  \node[basebox, minimum width=6.4cm, minimum height=0.8cm] (peers) at (2.8, -0.95)
+    {IncAgent (switch) \ / \ CommLib (host)};
+  \draw[solidbi, line width=1pt] (oi.south) -- (peers.north) node[pos=0.72, right=5pt, font=\ttfamily\footnotesize] {OpenINC (RPC)};
+\end{tikzpicture}
+
+\end{document}
+</code></pre>
+</details>
+<details>
+<summary>展开图 2 的等宽原图</summary>
+<pre><code class="language-text">┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│                                        IncManager                                        │
+│  ┌──────────────────────────────────────┐                  ┌──────────────────────────┐  │
+│  │     Policy Subsystem (pluggable)     │─ read PHY,VIEW ─►│ State &amp; Event Subsystem  │  │  .... (3)
+│  │      placement + resource alloc      │─ write CFG txn ─►│  ┌────────────────────┐  │  │  .... (4)
+│  │       EDT / spatial / temporal       │◄── pub / sub ───►│  │ PHY  PhysicalNode  │  │  │
+│  └──────────────────────────────────────┘                  │  │      NodePort,Link │  │  │
+│                                                            │  │ CFG  GroupRequest  │  │  │
+│  ┌──────────────────────────────────────┐                  │  │      IncTree, ...  │  │  │  .... (2)
+│  │     Network Management Subsystem     │─ write PHY,CFG ─►│  │      HostRule      │  │  │
+│  │    topology, rules, orchestration    │─ read CFG,TXN ──►│  │ VIEW NodeRuleView  │  │  │
+│  │       sole mediator, no state        │◄── pub / sub ───►│  │      NodeSramView  │  │  │
+│  └──────────────────────────────────────┘                  │  │      LinkLoadView  │  │  │
+│                                                            │  │ TXN  changesets    │  │  │  .... (1)
+│  ┌──────────────────────────────────────┐                  │  └────────────────────┘  │  │
+│  │          OpenINC Subsystem           │                  │  ┌────────────────────┐  │  │
+│  │           connections only           │◄── pub / sub ───►│  │ MessageBus pub/sub │  │  │
+│  └──────────────────┬───────────────────┘                  │  └────────────────────┘  │  │
+│                     │                                      └──────────────────────────┘  │
+└─────────────────────┼────────────────────────────────────────────────────────────────────┘
+                      │ OpenINC (RPC)
+                      ▼
+           IncAgent (switch)   /   CommLib (host)
+</code></pre>
+</details>
+<ul>
+<li><strong>(1)</strong> OpenINC 子系统：只维护连接与会话、收发协议消息，不读写任何状态（<a href="#3-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F">第 3 节</a>）</li>
+<li><strong>(2)</strong> 网络管理子系统：拓扑合成、请求受理、规则生成与下发编排；不保存持久状态（<a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F">第 4 节</a>）</li>
+<li><strong>(3)</strong> 用户策略子系统：放置与资源分配算法（EDT / 空间复用 / 时间复用），可插拔；不保存持久状态（<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>）</li>
+<li><strong>(4)</strong> 状态事件子系统：唯一的持久状态存储 —— 物理（PHY）/ 配置（CFG）/ 视图（VIEW）三类状态与事务变更集（TXN），见 <a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a>；视图状态由本子系统在提交时自动派生，其他子系统不得写；同时提供消息总线（pub / sub），见 <a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85">7.2 节</a>；实现参考 <a href="#73-%E6%8C%81%E4%B9%85%E7%8A%B6%E6%80%81%E5%AD%98%E5%82%A8redis-%E4%B8%8E-inc_db">7.3 节</a></li>
+</ul>
+<p>read / write = 状态读取 / 写入；pub / sub = 消息发布 / 订阅（两者的规范性定义见本节末）</p>
+<p>OpenINC 子系统与用户策略子系统互不订阅对方的消息，一律经网络管理子系统中转</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>子系统</th>
+<th>职责</th>
+<th>持久状态</th>
+<th>详见</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenINC 子系统</td>
+<td>连接与会话管理、消息编解码、收发；把收到的协议消息转成总线消息发布，把订阅到的总线消息转成协议消息下发</td>
+<td>无（仅连接态，也不读写状态）</td>
+<td><a href="#3-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F">第 3 节</a></td>
+</tr>
+<tr>
+<td>网络管理子系统</td>
+<td>据 OpenINC 子系统的消息合成拓扑并写入物理状态；受理建组 / 入组 / 离组请求并推进请求状态机；把配置状态变成设备规则并编排下发</td>
+<td>无（一切状态经状态事件子系统读写）</td>
+<td><a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F">第 4 节</a></td>
+</tr>
+<tr>
+<td>用户策略子系统</td>
+<td>放置与资源分配算法，可插拔；读物理状态与视图状态，把结果作为一个事务写入配置状态</td>
+<td>无（纯算法）</td>
+<td><a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a></td>
+</tr>
+<tr>
+<td>状态事件子系统</td>
+<td>存储全部持久状态（三类状态与事务变更集，派生视图状态），提供事务性读写接口；提供消息总线，供另三个子系统发布与订阅消息</td>
+<td>全部</td>
+<td><a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a>、<a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85">7.2</a>–<a href="#73-%E6%8C%81%E4%B9%85%E7%8A%B6%E6%80%81%E5%AD%98%E5%82%A8redis-%E4%B8%8E-inc_db">7.3 节</a></td>
+</tr>
+</tbody>
+</table>
+</div><p>子系统交互方式（规范性定义）。本册后文一律以下列两种方式描述子系统间的交互：</p>
+<ul>
+<li>定义一：状态写入 / 读取。"写入 X 状态" / "读取 X 状态"（X ∈ {物理, 配置, 视图, 事务变更集}）指 OpenINC 子系统、网络管理子系统、用户策略子系统三者之一向状态事件子系统写入或读取状态。写入 <strong>MUST</strong> 在事务中进行，提交是唯一定序点；读取返回某个提交点上的一致快照。接口见 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>。</li>
+<li>定义二：消息通知。"子系统 A 通过 X 类型消息通知子系统 B" 指：A 向状态事件子系统发布（publish）类型为 X 的消息并附上消息上下文；B 向状态事件子系统订阅（subscribe）类型 X，从而获得该消息及其上下文。消息类型按"工作流程前缀 + 语义名"命名 —— <code>INIT_</code>（系统初始化，<a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">2.4 节</a>，如 <code>INIT_NodeJoin</code>）、<code>CRT_</code>（通信组创建，<a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5 节</a>，如 <code>CRT_GroupCfg</code>）、<code>DSTR_</code>（通信组销毁，<a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6 节</a>）、<code>EXPT_</code>（运行时异常事件，<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2 节</a>）、<code>AUDIT_</code>（一致性检查，<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）。全部消息类型及其上下文见 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a>的目录。</li>
+</ul>
+<p><strong>两条约束</strong>：</p>
+<ol>
+<li>三个业务子系统之间 <strong>MUST NOT</strong> 直接调用（不持有对方的句柄、不共享内存、不经旁路信道），所有交互只有上述两种方式；</li>
+<li>状态写入本身不产生消息。写入方若要让另一个子系统得知状态已变，<strong>MUST</strong> 显式发布消息，并在消息上下文中携带足以定位变更的键（<code>req_id</code>、<code>gid</code>、<code>txn_id</code> 等）；接收方据键读取状态。这样"何时通知、通知谁"完全由写入方决定，状态事件子系统不解释任何业务语义。</li>
+</ol>
+<p><strong>子系统之间的交互一览</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>交互</th>
+<th>方式</th>
+<th>内容</th>
+<th>定义于</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenINC → 网络管理</td>
+<td>消息</td>
+<td><code>INIT_NodeJoin/CapReply/LldpRecv</code>、<code>CRT_GidReq/GroupJoin/SwitchCfged/HostCfged</code>、<code>DSTR_GroupLeave/HostDeled/SwitchDeled</code>、<code>EXPT_NodeDiscon/PortStatus/NodeAsync</code>、<code>AUDIT_Reply</code></td>
+<td><a href="#33-%E5%AD%90%E7%B3%BB%E7%BB%9F%E6%9C%8D%E5%8A%A1%E5%8F%8A%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B">3.3</a>、<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1</a>、<a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2</a></td>
+</tr>
+<tr>
+<td>网络管理 → OpenINC</td>
+<td>消息</td>
+<td><code>INIT_CapReq/LldpSend</code>、<code>CRT_GidReply/SwitchCfg/HostCfg/GroupBuilt2</code>、<code>DSTR_HostDel/SwitchDel/GroupDeled2</code>、<code>AUDIT_Request</code></td>
+<td><a href="#33-%E5%AD%90%E7%B3%BB%E7%BB%9F%E6%9C%8D%E5%8A%A1%E5%8F%8A%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B">3.3</a>、<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a>、<a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2</a></td>
+</tr>
+<tr>
+<td>网络管理 → 用户策略</td>
+<td>消息</td>
+<td><code>INIT_TopoChanged</code>、<code>CRT_GroupJoinN/GroupBuilt1</code>、<code>DSTR_GroupN/GroupDeled1</code>、<code>EXPT_PhyChange</code>、<code>AUDIT_Alert</code></td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a>、<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>、<a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2</a></td>
+</tr>
+<tr>
+<td>用户策略 → 网络管理</td>
+<td>消息</td>
+<td><code>CRT_GroupCfg</code>、<code>DSTR_GroupDel</code>（"配置事务已提交，请下发"）</td>
+<td><a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3</a>、<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>、<a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2</a></td>
+</tr>
+<tr>
+<td>网络管理 ↔ 状态事件</td>
+<td>状态读写</td>
+<td>写物理状态、配置状态（请求与生命周期字段、oper 回填）；读配置状态与事务变更集</td>
+<td><a href="#422-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AF%BB%E5%86%99%E7%8A%B6%E6%80%81">4.2.2</a>、<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5</a></td>
+</tr>
+<tr>
+<td>用户策略 ↔ 状态事件</td>
+<td>状态读写</td>
+<td>读物理状态、视图状态、配置状态；写配置状态（一次放置一个事务）</td>
+<td><a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>、<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5</a></td>
+</tr>
+<tr>
+<td>OpenINC ↔ 状态事件</td>
+<td>仅消息</td>
+<td>不读写任何状态</td>
+<td><a href="#32-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81">3.2</a></td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="23-incmanager-的状态">2.3 IncManager 的状态<a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81" class="anchor" aria-label="本节链接"></a></h3>
+<p>IncManager 的全部持久状态由状态事件子系统存储，其他三个子系统只经 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>的接口读写。状态分三类，另加一份由状态事件子系统自动维护的事务变更集：</p>
+<h4 id="231-三类状态概览">2.3.1 三类状态概览<a href="#231-%E4%B8%89%E7%B1%BB%E7%8A%B6%E6%80%81%E6%A6%82%E8%A7%88" class="anchor" aria-label="本节链接"></a></h4>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>谁写</th>
+<th>谁读</th>
+<th>持久化</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>物理状态</td>
+<td>网络管理子系统（据 OpenINC 子系统的消息）</td>
+<td>用户策略子系统、网络管理子系统</td>
+<td>是</td>
+<td>设备及网络的实际状态</td>
+</tr>
+<tr>
+<td>配置状态</td>
+<td>用户策略子系统（一次放置的全部结果，一个事务）；网络管理子系统（<code>GroupRequest</code>、<code>IncTree.state</code> 等生命周期字段与 oper 回填字段）</td>
+<td>网络管理子系统、用户策略子系统</td>
+<td>是</td>
+<td>控制器指定的目标配置</td>
+</tr>
+<tr>
+<td>视图状态</td>
+<td>状态事件子系统（每次提交在同一事务内自动派生；任何子系统不得直接写）</td>
+<td>用户策略子系统、网络管理子系统</td>
+<td>否（可重算）</td>
+<td>从前两者算出的聚合视角</td>
+</tr>
+<tr>
+<td>事务变更集</td>
+<td>状态事件子系统（每次提交自动记录，写入方不感知）</td>
+<td>网络管理子系统</td>
+<td>是（有限期保留）</td>
+<td>一次事务提交涉及的变更</td>
+</tr>
+</tbody>
+</table>
+</div><p>写权限 <strong>MUST</strong> 由状态事件子系统在提交时强制：用户策略子系统只能写配置状态；网络管理子系统可写物理状态与配置状态；视图状态只由状态事件子系统派生，任何子系统写入 <strong>MUST</strong> 被拒绝；OpenINC 子系统不写任何状态。</p>
+<h4 id="232-物理状态数据结构">2.3.2 物理状态数据结构<a href="#232-%E7%89%A9%E7%90%86%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84" class="anchor" aria-label="本节链接"></a></h4>
+<p>物理状态记录网络中实际存在的设备及其状态。设备提供权威数据，控制器记录观测结果。全部条目持久化保存。</p>
+<h5 id="physicalnode物理节点">PhysicalNode（物理节点）<a href="#physicalnode%E7%89%A9%E7%90%86%E8%8A%82%E7%82%B9" class="anchor" aria-label="本节链接"></a></h5>
+<p>每个已连接的交换机或主机一条。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node_id</code></td>
+<td>uint32，主键</td>
+<td>节点标识，IncManager 在首次建连时分配</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>枚举 <code>HOST</code> / <code>SWITCH</code></td>
+<td>节点类型，决定其可用的能力字段与可下发的消息子集</td>
+</tr>
+<tr>
+<td><code>uuid</code></td>
+<td>uint64</td>
+<td>节点自报的稳定身份，用于断线重连时核对是否为同一节点</td>
+</tr>
+<tr>
+<td><code>ports[]</code></td>
+<td>引用 <code>NodePort</code> 列表</td>
+<td>该节点的全部物理端口，随能力上报建立，逐条明细见下表</td>
+</tr>
+<tr>
+<td><code>sram_total_bytes</code></td>
+<td>uint32</td>
+<td>该交换机可供在网计算使用的 SRAM 总量；主机为 0</td>
+</tr>
+<tr>
+<td><code>supported_modes</code></td>
+<td>位掩码</td>
+<td>支持的数据面模式（Mode-I / II / III），建组时取组内交集</td>
+</tr>
+<tr>
+<td><code>supported_primitives</code></td>
+<td>位掩码</td>
+<td>支持的集合通信原语</td>
+</tr>
+<tr>
+<td><code>supported_data_types</code> / <code>supported_reduce_ops</code></td>
+<td>位掩码</td>
+<td>支持的数据类型与规约算子，建组时同样取组内交集</td>
+</tr>
+<tr>
+<td><code>reproducible_capable</code></td>
+<td>布尔</td>
+<td>是否支持可复现规约</td>
+</tr>
+<tr>
+<td><code>sram_min_rb_bytes</code> / <code>sram_alignment</code></td>
+<td>uint32</td>
+<td>资源块的最小粒度与对齐要求，<code>SramRange</code> 分配时的约束</td>
+</tr>
+<tr>
+<td><code>payload_mtu_max</code></td>
+<td>uint32</td>
+<td>单报文可承载的最大在网计算载荷，取组内交集定该组 MTU</td>
+</tr>
+<tr>
+<td><code>max_groups</code> / <code>max_endpoints</code> / <code>max_pipes</code></td>
+<td>uint32</td>
+<td>该节点可承载的上下文、端点、管道数量上限，用于接纳控制</td>
+</tr>
+<tr>
+<td><code>oper_state</code></td>
+<td>枚举 <code>UP</code> / <code>DOWN</code></td>
+<td>由连接状态与心跳维护，失联即置 <code>DOWN</code></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="nodeport节点端口">NodePort（节点端口）<a href="#nodeport%E8%8A%82%E7%82%B9%E7%AB%AF%E5%8F%A3" class="anchor" aria-label="本节链接"></a></h5>
+<p>每个物理端口一条，随能力上报建立。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>node_id</code> + <code>port_id</code></td>
+<td>uint32 + uint32，联合主键</td>
+<td>端口在全网的唯一定位</td>
+</tr>
+<tr>
+<td><code>mac</code></td>
+<td>6 字节</td>
+<td>端口 MAC，LLDP 报文与规则匹配用</td>
+</tr>
+<tr>
+<td><code>ip</code></td>
+<td>4 字节</td>
+<td>端口 IP，构成端点 <code>&lt;IP, QP&gt;</code> 的前半</td>
+</tr>
+<tr>
+<td><code>speed_bps</code></td>
+<td>uint64</td>
+<td>端口线速，链路带宽的上界</td>
+</tr>
+<tr>
+<td><code>oper_state</code></td>
+<td>枚举 <code>UP</code> / <code>DOWN</code></td>
+<td>端口物理状态，由异步事件维护</td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="link链路">Link（链路）<a href="#link%E9%93%BE%E8%B7%AF" class="anchor" aria-label="本节链接"></a></h5>
+<p>两个节点端口之间的一条物理连接，由 LLDP 探索合成。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>link_id</code></td>
+<td>uint64，主键</td>
+<td>链路标识</td>
+</tr>
+<tr>
+<td><code>endpoint_a</code> / <code>endpoint_b</code></td>
+<td>(<code>node_id</code>, <code>port_id</code>) 二元组</td>
+<td>链路两端的节点端口，引用 <code>NodePort</code></td>
+</tr>
+<tr>
+<td><code>bandwidth_bps</code></td>
+<td>uint64</td>
+<td>链路带宽，取两端 <code>speed_bps</code> 的较小值</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>枚举 <code>UP</code> / <code>HALF</code> / <code>DOWN</code></td>
+<td><code>UP</code> = 两个方向的 LLDP 都收到；<code>HALF</code> = 只有一个方向；<code>DOWN</code> = 超时未刷新</td>
+</tr>
+<tr>
+<td><code>last_seen_ts</code></td>
+<td>uint64（纳秒）</td>
+<td>最近一次被 LLDP 刷新的时刻，老化判据</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>两条规则</strong>：</p>
+<ul>
+<li><code>Link</code> <strong>MUST</strong> 由两个方向的 LLDP 上报交叉确认后才置 <code>UP</code>（<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3 节</a>）；<code>HALF</code> 链路 <strong>MUST NOT</strong> 被策略子系统用作 IncTree 的边。</li>
+<li><code>sram_total_bytes</code> 只记总量，已分配情况不在物理状态里而在视图状态。这条规则保证资源占用只有一个真值来源（配置状态），避免设备上报值与控制器账本互相矛盾。</li>
+</ul>
+<h4 id="233-配置状态数据结构">2.3.3 配置状态数据结构<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84" class="anchor" aria-label="本节链接"></a></h4>
+<p>配置状态记录控制器指定的目标配置，以控制器侧记录为准。全部条目持久化保存。用户策略子系统在事务内写入配置，GroupRequest、各对象的生命周期字段和 oper 回填字段由网络管理子系统写入（见<a href="#231-%E4%B8%89%E7%B1%BB%E7%8A%B6%E6%80%81%E6%A6%82%E8%A7%88">第 2.3.1 节</a>）。</p>
+<h5 id="grouprequest通信组请求">GroupRequest（通信组请求）<a href="#grouprequest%E9%80%9A%E4%BF%A1%E7%BB%84%E8%AF%B7%E6%B1%82" class="anchor" aria-label="本节链接"></a></h5>
+<p>每次建组、入组、离组各一条，是请求的状态机载体。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>req_id</code></td>
+<td>uint64，主键</td>
+<td>请求标识</td>
+</tr>
+<tr>
+<td><code>gid</code></td>
+<td>uint64，可空</td>
+<td>关联的通信组；<code>CREATE</code> 请求在分配 GID 前为空</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>枚举 <code>CREATE</code> / <code>JOIN</code> / <code>LEAVE</code></td>
+<td>请求类型，见 <a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5</a> 与 <a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6 节</a></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>枚举 <code>PENDING</code> / <code>RESOLVED</code> / <code>DONE</code> / <code>FAILED</code></td>
+<td><code>PENDING</code> 待策略处理；<code>RESOLVED</code> 策略已写配置；<code>DONE</code> 设备已确认；<code>FAILED</code> 失败</td>
+</tr>
+<tr>
+<td><code>rank_id</code></td>
+<td>uint32，可空</td>
+<td><code>JOIN</code> / <code>LEAVE</code> 请求的发起成员</td>
+</tr>
+<tr>
+<td><code>join_params</code></td>
+<td>结构体</td>
+<td>建组参数：模式、原语、数据类型、规约算子、租户与作业标识</td>
+</tr>
+<tr>
+<td><code>rpc_ctx</code></td>
+<td>不透明句柄</td>
+<td>OpenINC 子系统持有的待回复 RPC 上下文</td>
+</tr>
+<tr>
+<td><code>joined_count</code> / <code>expected_count</code></td>
+<td>uint32</td>
+<td>已收到与应收到的成员数，收齐判据</td>
+</tr>
+<tr>
+<td><code>reason_code</code></td>
+<td>uint32，可空</td>
+<td>失败原因</td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="inctree聚合树">IncTree（聚合树）<a href="#inctree%E8%81%9A%E5%90%88%E6%A0%91" class="anchor" aria-label="本节链接"></a></h5>
+<p>一个通信组一条。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code></td>
+<td>uint64，主键</td>
+<td>通信组全局标识，由 IncManager 分配</td>
+</tr>
+<tr>
+<td><code>policy_id</code></td>
+<td>uint32</td>
+<td>采用的放置策略，见<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a></td>
+</tr>
+<tr>
+<td><code>mode</code> / <code>primitive</code> / <code>data_type</code> / <code>reduce_op</code></td>
+<td>枚举</td>
+<td>数据面行为参数，组内所有节点 <strong>MUST</strong> 一致</td>
+</tr>
+<tr>
+<td><code>tenant_id</code> / <code>job_id</code></td>
+<td>字符串</td>
+<td>租户与作业标识，配额与隔离依据</td>
+</tr>
+<tr>
+<td><code>member_count</code></td>
+<td>uint32</td>
+<td>成员总数，即应收到的 <code>JOIN</code> 数</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>枚举 <code>CREATED</code> / <code>JOINING</code> / <code>BUILDING</code> / <code>ACTIVE</code> / <code>TEARING</code></td>
+<td>组的生命周期阶段</td>
+</tr>
+<tr>
+<td><code>tree_nodes[]</code></td>
+<td>引用 <code>TreeNode</code> 列表</td>
+<td>该树在各物理节点上的全部落点，逐条明细见下表</td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="treenode树节点">TreeNode（树节点）<a href="#treenode%E6%A0%91%E8%8A%82%E7%82%B9" class="anchor" aria-label="本节链接"></a></h5>
+<p>聚合树在某台物理节点上的落点。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>tree_node_id</code></td>
+<td>联合主键</td>
+<td>树节点标识</td>
+</tr>
+<tr>
+<td><code>node_id</code></td>
+<td>引用 <code>PhysicalNode</code></td>
+<td>该树节点落在哪台物理节点上</td>
+</tr>
+<tr>
+<td><code>is_root</code></td>
+<td>布尔</td>
+<td>是否为该树的根</td>
+</tr>
+<tr>
+<td><code>endpoints[]</code></td>
+<td>引用 <code>Endpoint</code> 列表</td>
+<td>该树节点在本物理节点上的全部端点</td>
+</tr>
+<tr>
+<td><code>rules[]</code></td>
+<td>引用 <code>LookupRule</code> 列表</td>
+<td>该树节点在本物理节点上安装的查询表规则</td>
+</tr>
+<tr>
+<td><code>sram_range</code></td>
+<td>引用 <code>SramRange</code></td>
+<td>该树节点在本物理节点上占用的一整块 SRAM 区间；块内划分见 <code>SramRange.layout[]</code></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="endpoint端点">Endpoint（端点）<a href="#endpoint%E7%AB%AF%E7%82%B9" class="anchor" aria-label="本节链接"></a></h5>
+<p>一条树边在某个节点上的一端，见<a href="01-data-plane.html#22-%E6%9C%8D%E5%8A%A1%E6%A8%A1%E5%9E%8B">《概况和数据平面》2.2 节</a>。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>tree_node_id</code> + <code>ep_id</code></td>
+<td>联合主键</td>
+<td>端点标识</td>
+</tr>
+<tr>
+<td><code>node_id</code> / <code>port_id</code></td>
+<td>引用物理对象</td>
+<td>端点所在的节点与物理端口</td>
+</tr>
+<tr>
+<td><code>qp</code></td>
+<td>uint32</td>
+<td>该端点的 QP 号，与端口 IP 共同构成 <code>&lt;IP, QP&gt;</code>；主机端点由 CommLib 本地创建并上报，交换机虚拟端点由 IncManager 分配</td>
+</tr>
+<tr>
+<td><code>psn_init</code></td>
+<td>uint32</td>
+<td>初始包序号；Mode-II 和 Mode-III <strong>MUST</strong> 全组相同</td>
+</tr>
+<tr>
+<td><code>send_state</code> / <code>recv_state</code></td>
+<td>枚举</td>
+<td>仅限 Mode-III，记录该端点到对端端点两个方向的连接状态：发送端 PSN 进度和接收端 ePSN 进度</td>
+</tr>
+<tr>
+<td><code>rank_id</code></td>
+<td>uint32，可空</td>
+<td>主机侧端点对应的成员编号</td>
+</tr>
+</tbody>
+</table>
+</div><p>关于 <code>mr_addr</code> / <code>rkey</code>：本规范的数据面采用 Send/Recv Verb，端点无需向对端暴露内存区域，故 <code>Endpoint</code> 不含 <code>mr_addr</code> 与 <code>rkey</code> 两个字段（<a href="01-data-plane.html#42-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B8%8E%E9%94%80%E6%AF%81">《概况和数据平面》4.2 节</a>：组初始化无需分发 RDMA MR 地址与 rkey）。</p>
+<p>若数据面改用 Read/Write Verb，则这两个概念 <strong>MUST</strong> 保留：在 <code>Endpoint</code> 上增加 <code>mr_addr</code>（uint64，对端可直接访问的内存区域基址）与 <code>rkey</code>（uint32，该区域的远程访问密钥），由各 rank 在 <code>CommunicatorJoin</code> 中随 <code>&lt;IP, QP&gt;</code> 一并上报（<a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5 节</a>），并经 <code>HostConfig</code> 分发给对端（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）；它们与 QP 号同理，只有端点本地知道，无法由 rank 0 代填。</p>
+<h5 id="treeedge树边">TreeEdge（树边）<a href="#treeedge%E6%A0%91%E8%BE%B9" class="anchor" aria-label="本节链接"></a></h5>
+<p>连接同一棵树上两个端点的逻辑边。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>edge_id</code></td>
+<td>联合主键</td>
+<td>树边标识</td>
+</tr>
+<tr>
+<td><code>ep_a</code> / <code>ep_b</code></td>
+<td>引用 <code>Endpoint</code></td>
+<td>边的两端，<strong>MUST</strong> 属于同一 <code>gid</code></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="lookuprule查询表规则">LookupRule（查询表规则）<a href="#lookuprule%E6%9F%A5%E8%AF%A2%E8%A1%A8%E8%A7%84%E5%88%99" class="anchor" aria-label="本节链接"></a></h5>
+<p>要安装到某节点查询表里的一条规则。字段与<a href="01-data-plane.html#32-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%9F%A5%E8%AF%A2%E8%A1%A8">《概况和数据平面》3.2 节</a>的查询表表项统一结构逐项对应。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>node_id</code> + <code>rule_id</code></td>
+<td>联合主键</td>
+<td>规则标识；控制面用于管理与回收，数据面不感知</td>
+</tr>
+<tr>
+<td><code>match_tuple</code></td>
+<td>(SIP, DIP, Dest-QP)</td>
+<td>头部匹配字段之一：标识入端点所在流的三元组</td>
+</tr>
+<tr>
+<td><code>match_opcode</code></td>
+<td><code>BTH.OpCode</code> 掩码</td>
+<td>头部匹配字段之二：区分控制 / 数据 / ACK 报文</td>
+</tr>
+<tr>
+<td><code>invocation</code></td>
+<td>(<code>primitive</code>, <code>operator</code>)</td>
+<td>调用：本次操作的原语与规约算子，由先行控制分组设定。实际路由选择还需结合目的 rank 或广播入向路径（<a href="01-data-plane.html#31-%E6%8A%A5%E6%96%87%E6%A0%BC%E5%BC%8F">数据面 3.1 节</a>）</td>
+</tr>
+<tr>
+<td><code>class</code></td>
+<td>枚举 <code>CTRL</code> / <code>UP_DATA</code> / <code>DOWN_DATA</code> / <code>DATA</code> / <code>ACK</code> / <code>NAK</code></td>
+<td>类别：驱动数据面模块流水线走向；各模式只用其子集</td>
+</tr>
+<tr>
+<td><code>ctx</code> / <code>ep</code></td>
+<td>引用 <code>TreeNode</code>（即该节点上本组的上下文）/ 引用 <code>Endpoint</code></td>
+<td>状态：该报文关联的本地上下文与入端点</td>
+</tr>
+<tr>
+<td><code>fanin</code></td>
+<td>uint32，可空</td>
+<td>扇入：聚合完成判定阈值；非聚合类流为空</td>
+</tr>
+<tr>
+<td><code>outs</code></td>
+<td>引用 <code>Endpoint</code> 列表</td>
+<td>出端点：处理完成后的下一跳端点集合（含改写头部所需连接信息与出端口）</td>
+</tr>
+</tbody>
+</table>
+</div><p>除首行的联合主键外，其余各行即<a href="01-data-plane.html#32-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%9F%A5%E8%AF%A2%E8%A1%A8">数据面 3.2 节</a>规定的六个字段 —— 头部匹配（<code>match_tuple</code> 与 <code>match_opcode</code> 合为一项）、调用、类别、状态、扇入、出端点；<code>gid + node_id + rule_id</code> 是控制面为管理并发组与巡检额外引入的，不改变数据面语义。具体表项分类与示例随数据面各模式的相应小节给出：Mode-I 见其 <a href="01-data-plane.html#52-%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84rdma-%E7%BC%93%E5%86%B2%E7%AE%A1%E7%90%86">5.2 节</a>、Mode-II 见其 <a href="01-data-plane.html#62-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">6.2 节</a>、Mode-III 见其 <a href="01-data-plane.html#73-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">7.3 节</a>。</p>
+<h5 id="sramrange资源块区间">SramRange（资源块区间）<a href="#sramrange%E8%B5%84%E6%BA%90%E5%9D%97%E5%8C%BA%E9%97%B4" class="anchor" aria-label="本节链接"></a></h5>
+<p>某节点上分配给某组的一整块连续 SRAM，与 <code>TreeNode.sram_range</code> 一一对应。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>node_id</code></td>
+<td>联合主键</td>
+<td>区间标识；一个组在一个节点上至多一块</td>
+</tr>
+<tr>
+<td><code>rb_id</code></td>
+<td>uint32</td>
+<td>资源块编号，节点本地唯一；上下文经该编号的指针引用本块（<a href="#311-%E5%8D%8F%E8%AE%AE%E8%A6%81%E9%85%8D%E7%BD%AE%E7%9A%84%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8A%BD%E8%B1%A1">3.1.1 节</a>的间接层）</td>
+</tr>
+<tr>
+<td><code>offset_bytes</code> / <code>length_bytes</code></td>
+<td>uint64</td>
+<td>整块区间在该节点 SRAM 中的起止</td>
+</tr>
+<tr>
+<td><code>layout[]</code></td>
+<td>(type, 块内偏移, 长度) 列表</td>
+<td>块内按数据面状态类型的再划分，<code>type</code> 取 <code>PAYLOAD</code> / <code>DEGREE</code> / <code>ARRIVED</code></td>
+</tr>
+<tr>
+<td><code>oversubscribed</code></td>
+<td>布尔</td>
+<td>是否为时间复用的超订区间（<a href="#53-%E7%AD%96%E7%95%A5%E4%B8%89%E6%97%B6%E9%97%B4%E5%A4%8D%E7%94%A8temporal-multiplexing">5.3 节</a>），决定是否允许与他组重叠</td>
+</tr>
+</tbody>
+</table>
+</div><p>把一个组在一个节点上的 SRAM 收敛为一整块、块内再分段有两个好处：其一，重分配只需改上下文里的一个指针（<a href="#311-%E5%8D%8F%E8%AE%AE%E8%A6%81%E9%85%8D%E7%BD%AE%E7%9A%84%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8A%BD%E8%B1%A1">3.1.1 节</a>的间接层），不必逐段重绑；其二，节点级空闲空间与最大空洞（<code>NodeSramView</code>，<a href="#234-%E8%A7%86%E5%9B%BE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.4 节</a>）按块统计即可，碎片度量与放置算法都随之简化。</p>
+<h5 id="hostrule主机端侧规则">HostRule（主机端侧规则）<a href="#hostrule%E4%B8%BB%E6%9C%BA%E7%AB%AF%E4%BE%A7%E8%A7%84%E5%88%99" class="anchor" aria-label="本节链接"></a></h5>
+<p>一个成员在其主机上的端侧配置，对应 <a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>下发的内容；OpenINC 子系统据其生成 HostConfig 协议消息（<a href="#713-%E5%85%B3%E9%94%AE%E6%B6%88%E6%81%AF">7.1.3 节</a>）下发，两者字段一一对应。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gid</code> + <code>rank_id</code></td>
+<td>联合主键</td>
+<td>成员标识</td>
+</tr>
+<tr>
+<td><code>host_id</code></td>
+<td>引用 <code>PhysicalNode</code></td>
+<td>该成员所在主机</td>
+</tr>
+<tr>
+<td><code>local_qp</code> / <code>psn_init</code></td>
+<td>uint32</td>
+<td>本成员端点的 QP 与初始包序号</td>
+</tr>
+<tr>
+<td><code>peer_switch_ep</code></td>
+<td>引用 <code>Endpoint</code></td>
+<td>首跳交换机侧的对端端点</td>
+</tr>
+<tr>
+<td><code>window_w</code> / <code>array_n</code></td>
+<td>uint32</td>
+<td>端侧消息窗口 <code>W</code> 与报文槽数 <code>N</code>。Mode-II/III 须满足 <code>N ≥ 2 × M × W</code>，见<a href="01-data-plane.html#68-%E5%8F%82%E6%95%B0%E8%AE%BE%E7%BD%AE">数据面 6.8 节</a>与<a href="01-data-plane.html#79-%E5%8F%82%E6%95%B0%E8%AE%BE%E7%BD%AE">7.9 节</a></td>
+</tr>
+</tbody>
+</table>
+</div><p>引用完整性约束（<strong>MUST</strong> 由状态事件子系统在事务提交时强制，<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>）：</p>
+<ol>
+<li><code>TreeNode.node_id</code>、<code>Endpoint.node_id/port_id</code>、<code>HostRule.host_id</code> <strong>MUST</strong> 指向存在的物理对象；</li>
+<li><code>TreeEdge</code> 的两个端点 <strong>MUST</strong> 属于同一 <code>gid</code>；</li>
+<li>同一 <code>node_id</code> 上任意两个 <code>SramRange</code> <strong>MUST NOT</strong> 区间重叠，除非双方 <code>oversubscribed = true</code> 且属于同一租户（时间复用，<a href="#53-%E7%AD%96%E7%95%A5%E4%B8%89%E6%97%B6%E9%97%B4%E5%A4%8D%E7%94%A8temporal-multiplexing">5.3 节</a>）；</li>
+<li>删除 <code>IncTree</code> <strong>MUST</strong> 级联删除其全部子对象；</li>
+<li><code>IncTree.state</code> 转 <code>ACTIVE</code> 前，<code>HostRule</code> 数量 <strong>MUST</strong> 等于 <code>member_count</code>。对 Mode-II 和 Mode-III，还 <strong>MUST</strong> 校验全部主机端点的 <code>psn_init</code> 与组内统一值一致，并在进入 ACTIVE 前完成端侧配置确认。</li>
+</ol>
+<h4 id="234-视图状态数据结构">2.3.4 视图状态数据结构<a href="#234-%E8%A7%86%E5%9B%BE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84" class="anchor" aria-label="本节链接"></a></h4>
+<p>视图只读，由状态事件子系统在每次提交时于同一事务内与物理状态、配置状态一起更新（<a href="#732-%E4%BA%8B%E5%8A%A1%E5%BC%95%E7%94%A8%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E5%8F%98%E6%9B%B4%E9%9B%86">7.3.2 节</a>），订阅者不会看到二者不一致的中间态。</p>
+<h5 id="noderuleview节点规则视图">NodeRuleView（节点规则视图）<a href="#noderuleview%E8%8A%82%E7%82%B9%E8%A7%84%E5%88%99%E8%A7%86%E5%9B%BE" class="anchor" aria-label="本节链接"></a></h5>
+<p>每个物理节点一条，键 <code>node_id</code>。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rules[]</code></td>
+<td>引用 <code>LookupRule</code> 列表</td>
+<td>该节点上所有 <code>IncTree</code> 的规则并集</td>
+</tr>
+<tr>
+<td><code>rule_count</code></td>
+<td>uint32</td>
+<td>规则条数</td>
+</tr>
+<tr>
+<td><code>capacity_used_ratio</code></td>
+<td>浮点</td>
+<td>已用规则数占该节点查询表容量上限的比例，供接纳控制参考</td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="nodesramview节点-sram-视图">NodeSramView（节点 SRAM 视图）<a href="#nodesramview%E8%8A%82%E7%82%B9-sram-%E8%A7%86%E5%9B%BE" class="anchor" aria-label="本节链接"></a></h5>
+<p>每个物理节点一条，键 <code>node_id</code>。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allocated_ranges[]</code></td>
+<td>引用 <code>SramRange</code> 列表</td>
+<td>该节点上已分配的全部区间</td>
+</tr>
+<tr>
+<td><code>free_ranges[]</code></td>
+<td>(偏移, 长度) 列表</td>
+<td>由 <code>PhysicalNode.sram_total_bytes</code> 与已分配区间算出的空洞</td>
+</tr>
+<tr>
+<td><code>free_bytes</code></td>
+<td>uint64</td>
+<td>空闲总量</td>
+</tr>
+<tr>
+<td><code>largest_free_block</code></td>
+<td>uint64</td>
+<td>最大连续空洞 —— 因 <code>SramRange</code> 按整块分配，这是可行性的直接判据</td>
+</tr>
+<tr>
+<td><code>oversubscribed_bytes</code></td>
+<td>uint64</td>
+<td>其中被超订区间占用的字节数（<a href="#53-%E7%AD%96%E7%95%A5%E4%B8%89%E6%97%B6%E9%97%B4%E5%A4%8D%E7%94%A8temporal-multiplexing">5.3 节</a>）</td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="linkloadview链路负载视图">LinkLoadView（链路负载视图）<a href="#linkloadview%E9%93%BE%E8%B7%AF%E8%B4%9F%E8%BD%BD%E8%A7%86%E5%9B%BE" class="anchor" aria-label="本节链接"></a></h5>
+<p>每条链路一条，键 <code>link_id</code>。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>存储类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tree_edges[]</code></td>
+<td>引用 <code>TreeEdge</code> 列表</td>
+<td>经过该链路的全部树边</td>
+</tr>
+<tr>
+<td><code>reserved_bps</code></td>
+<td>uint64</td>
+<td>已被活跃组预留的带宽</td>
+</tr>
+<tr>
+<td><code>available_bps</code></td>
+<td>uint64</td>
+<td><code>Link.bandwidth_bps</code> 减去 <code>reserved_bps</code></td>
+</tr>
+<tr>
+<td><code>path_width</code></td>
+<td>浮点</td>
+<td>可用带宽与可用 SRAM 容量的联合度量，供空间复用策略做联合优化（<a href="#52-%E7%AD%96%E7%95%A5%E4%BA%8C%E7%A9%BA%E9%97%B4%E5%A4%8D%E7%94%A8spatial-multiplexing">5.2 节</a>）</td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="235-状态读写接口">2.3.5 状态读写接口<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3" class="anchor" aria-label="本节链接"></a></h4>
+<p>状态事件子系统对另三个子系统暴露三组接口。读为同步调用，返回一致快照；写以事务为单位；消息见 <a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85">7.2 节</a>。</p>
+<pre><code class="language-protobuf">// —— 状态事件子系统实现，网络管理子系统与用户策略子系统调用 ——
+service StateReadService {
+    rpc ReadPhysical (PhysicalQuery) returns (PhysicalSnapshot);  // 节点 / 端口 / 链路
+    rpc ReadConfig   (ConfigQuery)   returns (ConfigSnapshot);    // 请求 / 组 / 树 / 端点 / 区间 / 主机
+    rpc ReadView     (ViewQuery)     returns (ViewSnapshot);      // 三个视图
+    rpc ReadTxn      (TxnId)         returns (Changeset);         // 某次提交的变更集
+}
+
+service StateWriteService {
+    rpc BeginTxn  (WriterId)                    returns (TxnHandle);
+    rpc Write     (TxnHandle, ObjectMutation[]) returns (Ack);
+    rpc CommitTxn (TxnHandle)                   returns (CommitResult);   // 含 txn_id 或冲突原因
+    rpc AbortTxn  (TxnHandle)                   returns (Ack);
+}
+
+service MessageBusService {                                          // 7.2 节
+    rpc Publish   (MsgType, Context)            returns (Ack);
+    rpc Subscribe (MsgType[])                   returns (stream Message);
+}
+</code></pre>
+<p><strong>读</strong>：</p>
+<ul>
+<li>查询 <strong>MAY</strong> 带过滤条件（按 <code>gid</code>、<code>node_id</code>、<code>req_id</code>、租户等）；</li>
+<li>返回的快照 <strong>MUST</strong> 是某个事务提交点上的一致视图，不得混合不同版本；</li>
+<li>读取不加锁、不阻塞写入；读取方据快照计算，最终以写入事务的成功与否为准（乐观并发）。</li>
+</ul>
+<p>写：<code>ObjectMutation</code> 携带 <code>op</code> 字段（<code>CREATE</code> / <code>UPDATE</code> / <code>DELETE</code>），<code>UPDATE</code> 用于在不重建对象的前提下更新可变字段（如 <code>GroupRequest.state</code>、<code>IncTree.state</code>、<code>Endpoint.qp</code>）。约束：</p>
+<ol>
+<li>写权限按 <a href="#231-%E4%B8%89%E7%B1%BB%E7%8A%B6%E6%80%81%E6%A6%82%E8%A7%88">2.3.1 节</a>：用户策略子系统试图写物理状态、任何子系统试图写视图状态 <strong>MUST</strong> 被拒绝；</li>
+<li>一次放置的全部结果（<code>IncTree</code>、<code>TreeNode</code>、<code>Endpoint</code>、<code>TreeEdge</code>、<code>LookupRule</code>、<code>SramRange</code>、<code>HostRule</code>）<strong>MUST</strong> 在同一个事务内写入；一次回收同理，<strong>MUST</strong> 在同一个事务内删除该组的全部对象；</li>
+<li><code>CommitTxn</code> 时状态事件子系统校验 <a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>的全部引用完整性约束，任一不满足即整体失败并返回冲突原因；</li>
+<li>提交是唯一定序点 —— 提交前的中间状态对任何其他子系统不可见；提交成功即返回单调递增的 <code>txn_id</code>；</li>
+<li>提交不产生消息（<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>约束 2）。写入方随后 <strong>MUST</strong> 自行发布消息（如 <code>CRT_GroupCfg</code>），并把 <code>txn_id</code> 放在消息上下文里。</li>
+</ol>
+<p>事务变更集：每次成功提交，状态事件子系统 <strong>MUST</strong> 记录该事务的 <code>ObjectMutation[]</code> 及各对象的提交前镜像（<code>DELETE</code> 与 <code>UPDATE</code> 时），以 <code>txn_id</code> 为键保存；<code>ReadTxn</code> 据此返回"这次提交改了什么"。网络管理子系统靠它把用户策略子系统的一次放置 / 回收变成设备上的增量规则（<a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3 节</a>），无需比对整份配置。变更集 <strong>SHOULD</strong> 保留到关联的 <code>GroupRequest</code> 到达 <code>DONE</code> / <code>FAILED</code> 之后，至少保留 <code>TXN_RETAIN</code>（缺省 1 h，<a href="#9-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC">第 9 节</a>）。</p>
+<p>视图状态的派生：每次提交，状态事件子系统在同一事务内重算受影响的三个视图并落库（<a href="#732-%E4%BA%8B%E5%8A%A1%E5%BC%95%E7%94%A8%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E5%8F%98%E6%9B%B4%E9%9B%86">7.3.2 节</a>），视图与物理 / 配置状态之间不存在滞后；视图状态对所有子系统只读。</p>
+<h3 id="24-工作流程系统初始化">2.4 工作流程：系统初始化<a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96" class="anchor" aria-label="本节链接"></a></h3>
+<ol>
+<li>建连：IncAgent 与 CommLib 主动连接 IncManager，完成 Hello 版本协商（<a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1 节</a>）；OpenINC 子系统通过 <code>INIT_NodeJoin</code> 类型消息通知网络管理子系统；</li>
+<li>能力上报：网络管理子系统通过 <code>INIT_CapReq</code> 类型消息通知 OpenINC 子系统向该节点请求能力；各节点上报自身属性 —— 交换机报支持模式、SRAM 总量、端口列表，主机报网卡端口与可用 QP 资源（<a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2 节</a>）；OpenINC 子系统通过 <code>INIT_CapReply</code> 类型消息把上报内容交给网络管理子系统，后者写入物理状态（<code>PhysicalNode</code>、<code>NodePort</code>）；</li>
+<li>拓扑探索：网络管理子系统通过 <code>INIT_LldpSend</code> 类型消息逐端口驱动 OpenINC 子系统让节点发出 LLDP 报文，收报端经 OpenINC 协议上报，OpenINC 子系统通过 <code>INIT_LldpRecv</code> 类型消息交给网络管理子系统，后者合成链路并写入物理状态（<code>Link</code>）（<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3 节</a>）；</li>
+<li>就绪：物理状态收敛后，网络管理子系统通过 <code>INIT_TopoChanged</code> 类型消息通知用户策略子系统，IncManager 开始受理建组请求；用户策略子系统随后读取物理状态即得到完整拓扑。</li>
+</ol>
+<h4 id="图-3-系统初始化建连能力上报拓扑探索">图 3 系统初始化：建连、能力上报、拓扑探索<a href="#%E5%9B%BE-3-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96%E5%BB%BA%E8%BF%9E%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2" class="anchor" aria-label="本节链接"></a></h4>
+<p>主机与交换机各自发起建连。两侧并列的同类请求及响应在图中分行列出。</p>
+<p><a href="assets/figures/inc-2-03.svg" title="打开原图"><img src="assets/figures/inc-2-03.svg" alt="第 2 册图 3 · 建连与拓扑发现" width="1202" height="1249"></a></p>
+<p><a href="assets/figures/inc-2-03.svg">放大查看图 3（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
+<details>
+<summary>展开图 3 的原生 Mermaid 图</summary>
+<pre><code class="language-mermaid">sequenceDiagram
+    participant H as CommLib
+    participant O as OpenINC
+    participant N as NetMgmt
+    participant P as Policy
+    participant S as IncAgent
+    S-&gt;&gt;O: (1) connect + Hello
+    H-&gt;&gt;O: connect + Hello
+    O-&gt;&gt;N: (2) INIT_NodeJoin
+    N-&gt;&gt;O: INIT_CapReq
+    O-&gt;&gt;H: CapabilityReq
+    O-&gt;&gt;S: CapabilityReq
+    H--&gt;&gt;O: CapabilityReply
+    S--&gt;&gt;O: CapabilityReply
+    O-&gt;&gt;N: INIT_CapReply
+    Note over N: (3) 写 PHY
+    N-&gt;&gt;O: INIT_LldpSend
+    O-&gt;&gt;H: EmitLldp(port)
+    O-&gt;&gt;S: EmitLldp(port)
+    Note right of S: LLDP out
+    H--&gt;&gt;O: (4) LldpReceived
+    S--&gt;&gt;O: LldpReceived
+    O-&gt;&gt;N: INIT_LldpRecv
+    Note over N: (5) 写 PHY 链路
+    N-&gt;&gt;P: (6) INIT_TopoChanged
+    Note over P: 读取 PHY
+</code></pre>
+</details>
+<details>
+<summary>展开图 3 的等宽原图</summary>
+<pre><code class="language-text">CommLib               OpenINC               NetMgmt               Policy               IncAgent
+   │                     │                     │                     │                     │
+   │                     │◄──────────────────────── connect+Hello ─────────────────────────│  .. (1)
+   │── connect+Hello ───►│                     │                     │                     │
+   │                     │── INIT_NodeJoin ───►│                     │                     │  .. (2)
+   │                     │◄─── INIT_CapReq ────│                     │                     │
+   │◄────────────────────│──────────────────────── CapabilityReq ─────────────────────────►│
+   │────────────────────►│◄─────────────────────── CapabilityReply ────────────────────────│
+   │                     │── INIT_CapReply ───►│                     │                     │
+   │                     │                     │ write PHY           │                     │  .. (3)
+   │                     │◄── INIT_LldpSend ───│                     │                     │
+   │◄────────────────────│──────────────────────── EmitLldp(port) ────────────────────────►│
+   │                     │                     │                     │                     │ LLDP out
+   │────────────────────►│◄───────────────────────── LldpReceived ─────────────────────────│  .. (4)
+   │                     │── INIT_LldpRecv ───►│                     │                     │
+   │                     │                     │ write PHY (Link)    │                     │  .. (5)
+   │                     │                     │─ INIT_TopoChanged ─►│                     │  .. (6)
+   │                     │                     │                     │ read PHY            │
+   │                     │                     │                     │                     │
+</code></pre>
+</details>
+<ul>
+<li><strong>(1)</strong> 交换机与主机节点主动连接 IncManager，完成 Hello 版本协商（<a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1 节</a>）</li>
+<li><strong>(2)</strong> OpenINC 子系统只把建连事实转成 <code>INIT_NodeJoin</code> 消息，不做任何判断</li>
+<li><strong>(3)</strong> 网络管理子系统据 <code>INIT_CapReply</code> 写入物理状态（PhysicalNode、NodePort），主机 / 交换机都参与（<a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2 节</a>）</li>
+<li><strong>(4)</strong> 对端节点端口收到 LLDP 后经 OpenINC 协议上报，主机 / 交换机都参与（<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3 节</a>）</li>
+<li><strong>(5)</strong> 双向都收到才合成一条 UP 链路，写入物理状态（Link）</li>
+<li><strong>(6)</strong> 物理状态收敛后以 <code>INIT_TopoChanged</code> 通知用户策略子系统，IncManager 开始受理建组请求；用户策略子系统随后读取物理状态即可得到完整拓扑</li>
+</ul>
+<p>消息类型：<code>INIT_NodeJoin</code> 节点已建连 · <code>INIT_CapReq</code> 请求能力上报 · <code>INIT_CapReply</code> 能力已上报 · <code>INIT_LldpSend</code> 请求发出 LLDP · <code>INIT_LldpRecv</code> 收到 LLDP · <code>INIT_TopoChanged</code> 物理状态已收敛</p>
+<p>write / read = 对状态事件子系统内持久状态的写入 / 读取；消息箭头 = 发布方 → 订阅方（<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>定义）</p>
+<p>时序图约定（<a href="#%E5%9B%BE-3-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96%E5%BB%BA%E8%BF%9E%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">图 3</a>–<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a> 通用）：<code>read</code> / <code>write</code> 指对状态事件子系统内持久状态的读取 / 写入；带消息类型的箭头由发布方指向订阅方，经状态事件子系统转发；图中一律隐去状态事件子系统。</p>
+<h3 id="25-工作流程运行时通信组创建">2.5 工作流程：运行时通信组创建<a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA" class="anchor" aria-label="本节链接"></a></h3>
+<p><strong>采用 Create + Join 两阶段</strong>：</p>
+<ol>
+<li>
+<p>建组（一次）：任一成员（约定 rank 0）调用 <code>CommunicatorCreate</code>，携带成员规模、模式、原语、租户与作业标识。OpenINC 子系统通过 <code>CRT_GidReq</code> 类型消息通知网络管理子系统；后者分配 GID、写入配置状态（<code>GroupRequest(CREATE)</code>、<code>IncTree(CREATED)</code>），再通过 <code>CRT_GidReply</code> 类型消息让 OpenINC 子系统回复。</p>
+<p>GID <strong>MUST</strong> 由 IncManager 分配而非应用预设 —— 它同时承担全局唯一性与接纳控制（配额、能力交集、模式一致性）。</p>
+</li>
+<li>
+<p>入组（每成员各一次）：应用经其自有带外通道（PMI、NCCL bootstrap 等，本册不规定）把 GID 分发给全部 rank；每个 rank 各调用一次 CommunicatorJoin(gid, 自身端点信息)。OpenINC 子系统对每个 Join 通过 <code>CRT_GroupJoin</code> 类型消息通知网络管理子系统，后者逐个写入配置状态（<code>GroupRequest(JOIN)</code>，<code>joined_count += 1</code>）。</p>
+<p>每个 rank 均须自行发起 Join。端点的 QP 号在主机本地创建 QP 后确定，须由该端点上报，rank 0 无法代填。</p>
+<p>关于 RDMA MR：本规范的数据面采用 Send/Recv Verb，故组初始化无需分发 MR 的 <code>mr_addr</code> 与 <code>rkey</code>（<a href="01-data-plane.html#42-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B8%8E%E9%94%80%E6%AF%81">《概况和数据平面》4.2 节</a>），端点信息只含 <code>&lt;IP, QP&gt;</code>。若数据面改用 Read/Write Verb，则 <code>mr_addr</code> / <code>rkey</code> 这两个概念必须保留 —— 它们与 QP 号同理只有端点本地知道，同样 <strong>MUST</strong> 由各 rank 经 <code>CommunicatorJoin</code> 上报，并经 <code>HostConfig</code> 分发给对端（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a> <code>Endpoint</code> 后的注）。</p>
+</li>
+<li>
+<p>放置：网络管理子系统收齐全部 <code>N</code> 个 Join 后才通过 <code>CRT_GroupJoinN</code> 类型消息请求用户策略子系统放置；超过 <code>GROUP_JOIN_TIMEOUT</code>（缺省 30 s）未收齐则整组失败、回收已占资源。用户策略子系统读取物理状态与视图状态，计算放置与分配，把全部结果作为一个事务写入配置状态，再通过 <code>CRT_GroupCfg</code> 类型消息（上下文含 <code>txn_id</code>）通知网络管理子系统。</p>
+</li>
+<li>
+<p>两侧都要配置：网络管理子系统读取该事务的变更集，生成交换机规则与主机配置；随后通过 <code>CRT_SwitchCfg</code> 类型消息逐节点、逐类别驱动 OpenINC 子系统安装交换机规则（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>），通过 <code>CRT_HostCfg</code> 类型消息逐主机下发端侧配置（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）；两者的结果分别以 <code>CRT_SwitchCfged</code>、<code>CRT_HostCfged</code> 类型消息回流。全部确认后网络管理子系统写入配置状态（<code>GroupRequest = DONE</code>、<code>IncTree = ACTIVE</code>），通过 <code>CRT_GroupBuilt1</code> 类型消息通知用户策略子系统，通过 <code>CRT_GroupBuilt2</code> 类型消息让 OpenINC 子系统对各 rank 的 Join 返回成功。</p>
+</li>
+</ol>
+<h4 id="图-4-通信组创建create-分配-gid各-rank-join双侧配置">图 4 通信组创建：Create 分配 GID、各 rank Join、双侧配置<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE" class="anchor" aria-label="本节链接"></a></h4>
+<p><a href="assets/figures/inc-2-04.svg" title="打开原图"><img src="assets/figures/inc-2-04.svg" alt="第 2 册图 4 · 创建与双侧配置" width="1048" height="1482"></a></p>
+<p><a href="assets/figures/inc-2-04.svg">放大查看图 4（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
+<details>
+<summary>展开图 4 的原生 Mermaid 图</summary>
+<pre><code class="language-mermaid">sequenceDiagram
+    participant H as CommLib
+    participant O as OpenINC
+    participant N as NetMgmt
+    participant P as Policy
+    participant S as IncAgent
+    H-&gt;&gt;O: (1) CommCreate
+    O-&gt;&gt;N: CRT_GidReq
+    Note over N: (2) 写 CFG
+    N--&gt;&gt;O: CRT_GidReply
+    O--&gt;&gt;H: Reply(GID)
+    Note over H: 带外分发 GID
+    H-&gt;&gt;O: (3) Join(gid, ep) × N
+    O-&gt;&gt;N: CRT_GroupJoin × N
+    Note over N: (4) 登记并收齐 Join
+    N-&gt;&gt;P: CRT_GroupJoinN
+    Note over P: (5) 读 PHY、VIEW 并分配资源
+    Note over P: (6) 写 CFG 事务
+    P--&gt;&gt;N: CRT_GroupCfg
+    Note over N: (7) 读取 TXN 并生成配置
+    N-&gt;&gt;O: (8) CRT_SwitchCfg
+    O-&gt;&gt;S: 安装规则
+    S--&gt;&gt;O: ack
+    O--&gt;&gt;N: CRT_SwitchCfged
+    N-&gt;&gt;O: (9) CRT_HostCfg
+    O-&gt;&gt;H: HostConfig
+    H--&gt;&gt;O: HostConfigAck
+    O--&gt;&gt;N: CRT_HostCfged
+    Note over N: (10) 更新 CFG
+    N-&gt;&gt;P: CRT_GroupBuilt1
+    N-&gt;&gt;O: CRT_GroupBuilt2
+    O--&gt;&gt;H: (11) JoinReply × N
+</code></pre>
+</details>
+<details>
+<summary>展开图 4 的等宽原图</summary>
+<pre><code class="language-text">CommLib               OpenINC               NetMgmt               Policy               IncAgent
+   │                     │                     │                     │                     │
+   │──── CommCreate ────►│                     │                     │                     │  .. (1)
+   │                     │──── CRT_GidReq ────►│                     │                     │
+   │                     │                     │ write CFG (GID)     │                     │  .. (2)
+   │                     │◄─── CRT_GidReply ───│                     │                     │
+   │◄──── Reply(GID) ────│                     │                     │                     │
+   │ bcast GID (OOB)     │                     │                     │                     │
+   │─ Join(gid,ep) xN ──►│                     │                     │                     │  .. (3)
+   │                     │─ CRT_GroupJoin xN ─►│                     │                     │
+   │                     │                     │ write CFG (Join)    │                     │
+   │                     │                     │ wait all N          │                     │  .. (4)
+   │                     │                     │── CRT_GroupJoinN ──►│                     │
+   │                     │                     │                     │ read PHY, VIEW      │  .. (5)
+   │                     │                     │                     │ placement+alloc     │
+   │                     │                     │                     │ write CFG txn       │  .. (6)
+   │                     │                     │◄─── CRT_GroupCfg ───│                     │
+   │                     │                     │ read TXN, build     │                     │  .. (7)
+   │                     │◄── CRT_SwitchCfg ───│                     │                     │  .. (8)
+   │                     │──────────────────────── install rules ─────────────────────────►│
+   │                     │◄───────────────────────────── ack ──────────────────────────────│
+   │                     │─ CRT_SwitchCfged ──►│                     │                     │
+   │                     │◄─── CRT_HostCfg ────│                     │                     │  .. (9)
+   │◄──── HostConfig ────│                     │                     │                     │
+   │── HostConfigAck ───►│                     │                     │                     │
+   │                     │── CRT_HostCfged ───►│                     │                     │
+   │                     │                     │ write CFG (DONE)    │                     │  .. (10)
+   │                     │                     │─ CRT_GroupBuilt1 ──►│                     │
+   │                     │◄─ CRT_GroupBuilt2 ──│                     │                     │
+   │◄─── JoinReply xN ───│                     │                     │                     │  .. (11)
+   │                     │                     │                     │                     │
+</code></pre>
+</details>
+<ul>
+<li><strong>(1)</strong> 任一成员（约定 rank 0）调 CommunicatorCreate，OpenINC 子系统以 <code>CRT_GidReq</code> 通知网络管理子系统</li>
+<li><strong>(2)</strong> 网络管理子系统分配 GID，写入配置状态（GroupRequest(CREATE)、IncTree(CREATED)），以 <code>CRT_GidReply</code> 让 OpenINC 子系统回复</li>
+<li><strong>(3)</strong> 应用经自有带外通道广播 GID 后，每个 rank 各调一次 CommunicatorJoin，上报自己的 <code>&lt;IP, QP&gt;</code> —— QP 号只有端点本地知道，rank 0 无从代填</li>
+<li><strong>(4)</strong> 每个 Join 写一次配置状态（GroupRequest(JOIN)）；收齐全部 N 个才以 <code>CRT_GroupJoinN</code> 请求放置；未收齐则 <code>GROUP_JOIN_TIMEOUT</code> 后整组失败</li>
+<li><strong>(5)</strong> 用户策略子系统读取物理状态与视图状态（<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>）</li>
+<li><strong>(6)</strong> 放置与分配结果作为一个事务整体写入配置状态（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>），得到 <code>txn_id</code>，随 <code>CRT_GroupCfg</code> 交给网络管理子系统</li>
+<li><strong>(7)</strong> 网络管理子系统读取该事务的变更集，生成交换机规则与主机配置（<a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3 节</a>）</li>
+<li><strong>(8)</strong> <code>CRT_SwitchCfg</code> 按资源块 / 上下文 / 端点 / 查询表四类、逐节点各发一条，OpenINC 子系统按收到次序安装（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>）；每条结果以 <code>CRT_SwitchCfged</code> 回流</li>
+<li><strong>(9)</strong> <code>CRT_HostCfg</code> 逐主机各发一条：首跳交换机端点、本 rank 的 QP 与初始 PSN、端侧窗口 W/N（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）；CommLib 回执经 <code>CRT_HostCfged</code> 回流</li>
+<li><strong>(10)</strong> 交换机规则与全部主机配置都确认后写入配置状态（GroupRequest=DONE、IncTree=ACTIVE），以 <code>CRT_GroupBuilt1</code> 通知用户策略子系统；任一失败则逆序回滚整组，<code>CRT_GroupBuilt1</code> 携带 FAILED</li>
+<li><strong>(11)</strong> 以 <code>CRT_GroupBuilt2</code> 让 OpenINC 子系统对每个 rank 的 Join 各回一次成功</li>
+</ul>
+<p>各 <code>CRT_*</code> 消息的含义与上下文见 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a></p>
+<h3 id="26-工作流程运行时通信组销毁">2.6 工作流程：运行时通信组销毁<a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81" class="anchor" aria-label="本节链接"></a></h3>
+<p><strong>销毁同样是集合操作，采用"首个触发、收齐回收"两段式</strong>：</p>
+<ol>
+<li>任一成员调用 <code>CommunicatorLeave(gid)</code>，OpenINC 子系统通过 <code>DSTR_GroupLeave</code> 类型消息通知网络管理子系统；后者写入配置状态把 <code>IncTree.state</code> 置为 <code>TEARING</code>，IncManager 停止为该组受理配置变更；</li>
+<li>收齐全部成员的 Leave 后（每个 Leave 都写一次 <code>GroupRequest(LEAVE)</code>），网络管理子系统才通过 <code>DSTR_GroupN</code> 类型消息请求用户策略子系统回收。超过 <code>GROUP_LEAVE_TIMEOUT</code>（缺省 30 s）未收齐，或成员被判定失联时，IncManager <strong>MAY</strong> 单方面回收，防止资源永久泄漏；</li>
+<li>用户策略子系统读取配置状态得到该组全部对象，计算回收方案，在一个事务内删除该组的全部配置状态对象，通过 <code>DSTR_GroupDel</code> 类型消息（含 <code>txn_id</code>）通知网络管理子系统；后者读取该事务的变更集（含被删对象的提交前镜像）生成删除操作；</li>
+<li>回收顺序 <strong>MUST</strong> 与安装相反，且先主机后交换机 —— 网络管理子系统先通过 <code>DSTR_HostDel</code> 类型消息让 CommLib 拆 QP、释放端侧状态（结果经 <code>DSTR_HostDeled</code> 回流），再通过 <code>DSTR_SwitchDel</code> 类型消息按类别逆序删交换机规则（结果经 <code>DSTR_SwitchDeled</code> 回流）。反序会导致端侧继续发包而交换机已无对应上下文；</li>
+<li>全部确认后网络管理子系统写入配置状态（<code>GroupRequest(LEAVE) = DONE</code>）并释放 GID，通过 <code>DSTR_GroupDeled1</code> 类型消息通知用户策略子系统，通过 <code>DSTR_GroupDeled2</code> 类型消息让 OpenINC 子系统对各 rank 的 Leave 各回一次。</li>
+</ol>
+<h4 id="图-5-通信组销毁首个触发收齐回收先主机后交换机">图 5 通信组销毁：首个触发、收齐回收、先主机后交换机<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA" class="anchor" aria-label="本节链接"></a></h4>
+<p><a href="assets/figures/inc-2-05.svg" title="打开原图"><img src="assets/figures/inc-2-05.svg" alt="第 2 册图 5 · 销毁与逆序回收" width="1084" height="1268"></a></p>
+<p><a href="assets/figures/inc-2-05.svg">放大查看图 5（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
+<details>
+<summary>展开图 5 的原生 Mermaid 图</summary>
+<pre><code class="language-mermaid">sequenceDiagram
+    participant H as CommLib
+    participant O as OpenINC
+    participant N as NetMgmt
+    participant P as Policy
+    participant S as IncAgent
+    H-&gt;&gt;O: (1) 首个 Leave
+    O-&gt;&gt;N: DSTR_GroupLeave
+    Note over N: 进入 TEARING
+    H-&gt;&gt;O: (2) 其余成员 Leave
+    O-&gt;&gt;N: 逐条 DSTR_GroupLeave
+    Note over N: 登记并收齐 Leave
+    N-&gt;&gt;P: (3) DSTR_GroupN
+    Note over P: (4) 读 CFG，提交删除事务
+    P--&gt;&gt;N: DSTR_GroupDel
+    Note over N: (5) 读 TXN，生成删除操作
+    N-&gt;&gt;O: (6) DSTR_HostDel
+    O-&gt;&gt;H: HostConfig DEL
+    H--&gt;&gt;O: Ack
+    O--&gt;&gt;N: DSTR_HostDeled
+    N-&gt;&gt;O: (7) DSTR_SwitchDel
+    O-&gt;&gt;S: 逆序删除
+    S--&gt;&gt;O: ack
+    O--&gt;&gt;N: DSTR_SwitchDeled
+    Note over N: (8) 写 CFG
+    N-&gt;&gt;P: DSTR_GroupDeled1
+    N-&gt;&gt;O: DSTR_GroupDeled2
+    O--&gt;&gt;H: (9) LeaveReply × N
+</code></pre>
+</details>
+<details>
+<summary>展开图 5 的等宽原图</summary>
+<pre><code class="language-text">CommLib               OpenINC               NetMgmt               Policy               IncAgent
+   │                     │                     │                     │                     │
+   │── Leave (first) ───►│                     │                     │                     │  .. (1)
+   │                     │─ DSTR_GroupLeave ──►│                     │                     │
+   │                     │                     │ write CFG (TEAR)    │                     │
+   │──── Leave xN-1 ────►│                     │                     │                     │  .. (2)
+   │                     │─DSTR_GroupLeave xN─►│                     │                     │
+   │                     │                     │ write CFG (LEAVE)   │                     │
+   │                     │                     │─── DSTR_GroupN ────►│                     │  .. (3)
+   │                     │                     │                     │ read CFG            │
+   │                     │                     │                     │ write CFG txn       │  .. (4)
+   │                     │                     │◄── DSTR_GroupDel ───│                     │
+   │                     │                     │ read TXN, build     │                     │  .. (5)
+   │                     │◄─── DSTR_HostDel ───│                     │                     │  .. (6)
+   │◄── HostConfig DEL ──│                     │                     │                     │
+   │─────── Ack ────────►│                     │                     │                     │
+   │                     │── DSTR_HostDeled ──►│                     │                     │
+   │                     │◄── DSTR_SwitchDel ──│                     │                     │  .. (7)
+   │                     │──────────────────────── del (reverse) ─────────────────────────►│
+   │                     │◄───────────────────────────── ack ──────────────────────────────│
+   │                     │─ DSTR_SwitchDeled ─►│                     │                     │
+   │                     │                     │ write CFG (DONE)    │                     │  .. (8)
+   │                     │                     │─ DSTR_GroupDeled1 ─►│                     │
+   │                     │◄─ DSTR_GroupDeled2 ─│                     │                     │
+   │◄── LeaveReply xN ───│                     │                     │                     │  .. (9)
+   │                     │                     │                     │                     │
+</code></pre>
+</details>
+<ul>
+<li><strong>(1)</strong> 任一成员的 Leave 即以 <code>DSTR_GroupLeave</code> 通知网络管理子系统，后者写入配置状态把组置 TEARING，停止受理该组的配置变更</li>
+<li><strong>(2)</strong> 但必须收齐全部成员的 Leave 才真正回收（每个 Leave 写一次 GroupRequest(LEAVE)）；超时或成员失联时 IncManager <strong>MAY</strong> 单方面回收</li>
+<li><strong>(3)</strong> 收齐后网络管理子系统以 <code>DSTR_GroupN</code> 请求回收，用户策略子系统读取配置状态取得该组全部对象</li>
+<li><strong>(4)</strong> 用户策略子系统在一个事务内删除 IncTree 及其全部子对象、释放 SRAM 区间，以 <code>DSTR_GroupDel</code> 把 <code>txn_id</code> 交给网络管理子系统</li>
+<li><strong>(5)</strong> 网络管理子系统读取变更集（含被删对象的提交前镜像）生成删除操作</li>
+<li><strong>(6)</strong> 先拆主机侧：<code>DSTR_HostDel</code> 逐主机各发一条，CommLib 拆 QP、释放端侧窗口与结果缓冲，回执经 <code>DSTR_HostDeled</code> 回流</li>
+<li><strong>(7)</strong> 再拆交换机侧，且顺序与安装相反：查询表 到 端点/管道 到 上下文 到 资源块；<code>DSTR_SwitchDel</code> 逐节点、逐类别各发一条，回执经 <code>DSTR_SwitchDeled</code> 回流</li>
+<li><strong>(8)</strong> 全部确认后写入配置状态（GroupRequest(LEAVE)=DONE）并释放 GID，以 <code>DSTR_GroupDeled1</code> 通知用户策略子系统</li>
+<li><strong>(9)</strong> 以 <code>DSTR_GroupDeled2</code> 让 OpenINC 子系统对每个 rank 的 Leave 各回一次</li>
+</ul>
+<p>HostConfig DEL 指 <code>is_delete</code> 置位的 HostConfig 消息（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）；</p>
+<p>各 <code>DSTR_*</code> 消息的含义与上下文见 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a></p>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="3-openinc-子系统">3 OpenINC 子系统<a href="#3-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F" class="anchor" aria-label="本节链接"></a></h2>
+<h3 id="31-openinc-协议">3.1 OpenINC 协议<a href="#31-openinc-%E5%8D%8F%E8%AE%AE" class="anchor" aria-label="本节链接"></a></h3>
+<h4 id="311-协议要配置的交换机抽象">3.1.1 协议要配置的交换机抽象<a href="#311-%E5%8D%8F%E8%AE%AE%E8%A6%81%E9%85%8D%E7%BD%AE%E7%9A%84%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8A%BD%E8%B1%A1" class="anchor" aria-label="本节链接"></a></h4>
+<p>OpenINC 面向 IncAgent 的部分本质上是在配置<a href="01-data-plane.html">《概况和数据平面》</a>定义的三类抽象：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>抽象</th>
+<th>数据面出处</th>
+<th>控制面动作</th>
+<th>关键参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>查询表（LookupTable）</td>
+<td>数据面 <a href="01-data-plane.html#32-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%9F%A5%E8%AF%A2%E8%A1%A8">3.2</a> / <a href="01-data-plane.html#62-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">6.2</a> / <a href="01-data-plane.html#73-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">7.3</a> 节</td>
+<td>增、删、改、查规则</td>
+<td>匹配域（三元组与 BTH OpCode）、动作（模块启用开关加参数）</td>
+</tr>
+<tr>
+<td>上下文（Context）</td>
+<td>数据面 <a href="01-data-plane.html#62-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">6.2</a> / <a href="01-data-plane.html#73-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">7.3</a> 节</td>
+<td>建组时创建，销毁时删除</td>
+<td>模式、原语、数据类型、规约算子、<code>N</code>、<code>W</code>、扇入、根端点、资源块指针</td>
+</tr>
+<tr>
+<td>资源块（Resource Block）</td>
+<td>数据面 <a href="01-data-plane.html#62-%E7%8A%B6%E6%80%81%E4%B8%8E%E6%9F%A5%E8%AF%A2%E8%A1%A8">6.2</a> / <a href="01-data-plane.html#72-%E7%AE%A1%E9%81%93pipe%E6%8A%BD%E8%B1%A1">7.2</a> 节的 payload / degree / arrived 缓冲</td>
+<td>分配区间、释放、经间接层重绑</td>
+<td>整块区间的大小、对齐、块内按状态类型的划分</td>
+</tr>
+</tbody>
+</table>
+</div><p>间接层：上下文经 <code>rb_id</code> 指针引用资源块。因此重分配 SRAM 只需改上下文的指针，不必重下发查询表规则 —— 这是资源模型的核心机制，也是<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>三类策略都能低成本调整分配的前提。</p>
+<h4 id="312-协议覆盖的六类交互">3.1.2 协议覆盖的六类交互<a href="#312-%E5%8D%8F%E8%AE%AE%E8%A6%86%E7%9B%96%E7%9A%84%E5%85%AD%E7%B1%BB%E4%BA%A4%E4%BA%92" class="anchor" aria-label="本节链接"></a></h4>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>交互</th>
+<th>方向</th>
+<th>定义于</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CommLib / IncAgent 与 IncManager 建连与保活</td>
+<td>节点主动发起</td>
+<td><a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1</a></td>
+</tr>
+<tr>
+<td>交换机 / 主机能力上报</td>
+<td>节点到 IncManager</td>
+<td><a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a></td>
+</tr>
+<tr>
+<td>拓扑探索（LLDP 收发）</td>
+<td>双向</td>
+<td><a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3</a></td>
+</tr>
+<tr>
+<td>交换机规则下发</td>
+<td>IncManager 到 IncAgent</td>
+<td><a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a></td>
+</tr>
+<tr>
+<td>主机配置（RDMA 连接 QP 与初始序列号）</td>
+<td>IncManager 到 CommLib</td>
+<td><a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a></td>
+</tr>
+<tr>
+<td>节点配置读取</td>
+<td>IncManager 到节点</td>
+<td><a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6</a></td>
+</tr>
+</tbody>
+</table>
+</div><h4 id="313-信道">3.1.3 信道<a href="#313-%E4%BF%A1%E9%81%93" class="anchor" aria-label="本节链接"></a></h4>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>连接</th>
+<th>端点</th>
+<th>传输</th>
+<th>端口</th>
+<th>编码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IncAgent 连接</td>
+<td>IncManager ↔ IncAgent</td>
+<td>TCP / TLS 1.3</td>
+<td>6675</td>
+<td>RPC</td>
+</tr>
+<tr>
+<td>CommLib 连接</td>
+<td>IncManager ↔ CommLib</td>
+<td>TCP / TLS 1.3</td>
+<td>6676</td>
+<td>RPC</td>
+</tr>
+</tbody>
+</table>
+</div><p>两类连接使用同一套 OpenINC 消息定义，仅可用消息子集不同；采用 RPC 接口通信。控制流量 <strong>MUST</strong> 与 RDMA 数据流量隔离：走独立信道或带内独立 TC 队列。</p>
+<p>RPC 描述请求、响应与流式返回的语义。第 7 节的公共头与接口为实现参考，不构成可直接编译的 IDL 或完整的跨厂商序列化规范。对接双方须事先约定同一传输绑定，明确帧边界、头部承载位置、字节序、方法与消息类型映射、消息体编码、事务关联、流式结束与错误语义。绑定不一致时不得启动配置下发。不能仅凭版本一致推断字节流可互通。</p>
+<h3 id="32-子系统状态">3.2 子系统状态<a href="#32-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81" class="anchor" aria-label="本节链接"></a></h3>
+<p><strong>OpenINC 子系统不保存任何持久状态。它只维护</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>状态</th>
+<th>内容</th>
+<th>生命周期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IncAgent 连接表</td>
+<td><code>node_id</code> → 连接句柄、协商版本、会话状态、最近心跳时间</td>
+<td>随连接建立与断开</td>
+</tr>
+<tr>
+<td>CommLib 连接表</td>
+<td><code>host_id</code> → 连接句柄、协商版本、会话状态、最近心跳时间</td>
+<td>随连接建立与断开</td>
+</tr>
+<tr>
+<td>在途 RPC 上下文</td>
+<td>xid → 待回复的上层请求（如各 rank 的 <code>CommunicatorJoin</code>）</td>
+<td>随请求完成</td>
+</tr>
+</tbody>
+</table>
+</div><p>进程重启后这些全部丢失且无需恢复 —— 节点会重新连接，能力会重新上报，权威状态在状态事件子系统（<a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a>）；本子系统也不读写任何状态。</p>
+<p>对内只暴露三个接口，不暴露任何连接对象，保证上层子系统不持有 socket、不感知重连：</p>
+<pre><code class="language-protobuf">service OpenIncService {
+    rpc SendToNode   (NodeId, Message)  returns (Ack);          // 向指定节点发消息
+    rpc QuerySession (NodeId)           returns (SessionInfo);  // 会话态查询
+    rpc ListNodes    (NodeFilter)       returns (NodeId[]);     // 已连接节点枚举
+}
+</code></pre>
+<p>其余一切经消息（<a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85">7.2 节</a>）。</p>
+<h3 id="33-子系统服务及工作流程">3.3 子系统服务及工作流程<a href="#33-%E5%AD%90%E7%B3%BB%E7%BB%9F%E6%9C%8D%E5%8A%A1%E5%8F%8A%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B" class="anchor" aria-label="本节链接"></a></h3>
+<h4 id="331-交换机--主机建连">3.3.1 交换机 / 主机建连<a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E" class="anchor" aria-label="本节链接"></a></h4>
+<p>系统初始化（<a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">2.4 节</a>）中的子过程。</p>
+<ol>
+<li>IncAgent 与 CommLib 主动连接 IncManager 的对应端口（节点侧持有控制器地址，控制器不主动外连）；</li>
+<li>节点发 <code>Hello</code>（自身支持版本列表、角色、<code>node_uuid</code>），IncManager 回 <code>HelloReply</code>（协商版本 = 最高公共版本；不兼容则 <code>accepted=false</code> 并关闭）；</li>
+<li>OpenINC 子系统建立连接表项，通过 <code>INIT_NodeJoin</code> 类型消息通知网络管理子系统（上下文含 <code>role</code> 字段区分交换机与主机）（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>）；</li>
+<li>保活：运行时双方周期性交换 <code>EchoRequest</code> / <code>EchoReply</code>，缺省 <code>ECHO_INTERVAL</code> = 1 s；连续 <code>ECHO_FAIL_MULT</code>（缺省 3）个周期未收到应答即判定失联，通过 <code>EXPT_NodeDiscon</code> 类型消息通知网络管理子系统（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>），再由其通过 <code>EXPT_PhyChange</code> 类型消息通知用户策略子系统（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）；</li>
+<li>重连时凭 <code>node_uuid</code> 核对身份，避免被当作新节点。</li>
+</ol>
+<h4 id="332-交换机--主机能力上报">3.3.2 交换机 / 主机能力上报<a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5" class="anchor" aria-label="本节链接"></a></h4>
+<p>系统初始化（<a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">2.4 节</a>）中的子过程。</p>
+<ol>
+<li>
+<p>网络管理子系统通过 <code>INIT_CapReq</code> 类型消息（上下文 <code>node_id</code>）通知 OpenINC 子系统；</p>
+</li>
+<li>
+<p>OpenINC 子系统选取该节点的连接，发 <code>CapabilityRequest</code> 消息；</p>
+</li>
+<li>
+<p>节点回 <code>CapabilityReply</code>，内容按角色区分：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>上报内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>交换机</td>
+<td>支持模式位掩码、支持原语、支持数据类型与规约算子、是否支持可复现规约、SRAM 总量与最小粒度 / 对齐、最大在网计算载荷、最大组数 / 端点数 / 管道数、端口列表（<code>port_id</code>、MAC、IP、速率、oper 状态）</td>
+</tr>
+<tr>
+<td>主机</td>
+<td>网卡端口列表（MAC、IP、速率）、可用 QP 数量上限、支持的 MTU、支持模式</td>
+</tr>
+</tbody>
+</table>
+</div></li>
+<li>
+<p>OpenINC 子系统通过 <code>INIT_CapReply</code> 类型消息把 <code>CapabilityReply</code> 交给网络管理子系统，后者据此写入物理状态（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>）。</p>
+</li>
+</ol>
+<p>节点能力发生变化时（如端口 up/down），节点主动发 <code>AsyncEvent(PORT_STATUS)</code>，OpenINC 子系统通过 <code>EXPT_PortStatus</code> 类型消息通知网络管理子系统，后者写入物理状态（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>），再通过 <code>EXPT_PhyChange</code> 类型消息通知用户策略子系统（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）。</p>
+<p>节点还会以同一条 <code>AsyncEvent</code> 通道上报数据面侧的异步事件（<code>CONTEXT_FAULT</code>、<code>GROUP_TIMEOUT</code>、<code>LINK_DEGRADED</code>、<code>RESOURCE_ALERT</code>，<a href="#713-%E5%85%B3%E9%94%AE%E6%B6%88%E6%81%AF">7.1.3 节</a>）。这类事件不属于能力变化，OpenINC 子系统一律原样转成 <code>EXPT_NodeAsync</code> 类型消息通知网络管理子系统，不做任何解释；由网络管理子系统按 <a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>判定影响范围并决定是否通过 <code>EXPT_PhyChange</code> 通知用户策略子系统。</p>
+<h4 id="333-拓扑探索">3.3.3 拓扑探索<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2" class="anchor" aria-label="本节链接"></a></h4>
+<p>系统初始化（<a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">2.4 节</a>）中的子过程。</p>
+<p><strong>采用 LLDP 注入式探索，由控制器驱动</strong>：</p>
+<ol>
+<li>网络管理子系统通过 <code>INIT_LldpSend</code> 类型消息（上下文 <code>node_id</code>、<code>port_id</code>）通知 OpenINC 子系统；</li>
+<li>OpenINC 子系统选取该节点连接，发 <code>EmitLldp(port_id)</code> 消息；</li>
+<li>节点从指定物理端口发出一个 LLDP 报文，报文 TLV 中携带本节点标识与本端口标识；</li>
+<li>对端节点的物理端口收到该 LLDP 报文后，经 OpenINC 协议上报 LldpReceived(本节点 <code>node_id</code>、本端口 <code>port_id</code>、报文中携带的对端 <code>node_id</code> 与 <code>port_id</code>)；</li>
+<li>OpenINC 子系统通过 <code>INIT_LldpRecv</code> 类型消息通知网络管理子系统；</li>
+<li>网络管理子系统合成链路并写入物理状态：两个方向都收到才置 <code>Link.state = UP</code>；只有一个方向的置 <code>HALF</code>，<strong>MUST NOT</strong> 被策略子系统用作 IncTree 的边（<a href="#232-%E7%89%A9%E7%90%86%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.2 节</a>）；</li>
+<li>周期重探：每 <code>LLDP_INTERVAL</code>（缺省 5 s）重发一轮；连续 <code>LLDP_FAIL_MAX</code>（缺省 3）轮未刷新的链路置 <code>DOWN</code> 并触发受影响组的评估。</li>
+</ol>
+<h4 id="334-交换机规则下发">3.3.4 交换机规则下发<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91" class="anchor" aria-label="本节链接"></a></h4>
+<p>通信组创建时的子过程见 <a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5 节</a>（时序见<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a>），销毁时的子过程见 <a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6 节</a>（时序见<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a>）。</p>
+<ol>
+<li>
+<p>用户策略子系统计算放置与资源分配后，把结果作为一个事务写入配置状态（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>），并通过 <code>CRT_GroupCfg</code> 类型消息（含 <code>txn_id</code>）通知网络管理子系统；</p>
+</li>
+<li>
+<p>网络管理子系统读取该事务的变更集，把其中的交换机规则部分按 <code>node_id</code> 分组，每组再按下表四个类别拆开，逐节点、逐类别各发布一条 <code>CRT_SwitchCfg</code> 类型消息，以上下文中的 <code>category</code> 字段区分类别（<a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3 节</a>）；OpenINC 子系统订阅 <code>CRT_SwitchCfg</code> 并取出对应内容下发；</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>发布的消息（category 取值）</th>
+<th>承载的消息</th>
+<th>建议顺序约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>资源块分配</td>
+<td><code>CRT_SwitchCfg(RB)</code></td>
+<td><code>RbAlloc</code> / <code>RbFree</code></td>
+<td>安装时最先，删除时最后</td>
+</tr>
+<tr>
+<td>上下文配置</td>
+<td><code>CRT_SwitchCfg(CTX)</code></td>
+<td><code>ContextMod(ADD/MODIFY/DELETE)</code></td>
+<td>依赖资源块已分配</td>
+</tr>
+<tr>
+<td>端点与管道</td>
+<td><code>CRT_SwitchCfg(EP)</code></td>
+<td><code>EndpointConfig</code>、<code>PipeConfig</code>（仅 Mode-III）</td>
+<td>依赖上下文已建</td>
+</tr>
+<tr>
+<td>查询表配置</td>
+<td><code>CRT_SwitchCfg(TBL)</code></td>
+<td><code>TableEntryMod</code></td>
+<td>安装时最后，删除时最先</td>
+</tr>
+</tbody>
+</table>
+</div><p>删除时改用 <code>DSTR_SwitchDel</code>，<code>category</code> 取值相同、发布次序相反。<code>CRT_SwitchCfg</code> / <code>DSTR_SwitchDel</code> 的通道名与上下文见 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a>；主机配置另用 <code>CRT_HostCfg</code> / <code>DSTR_HostDel</code>（<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>）。之所以按类别逐次发布而不发一个整包，是为了让顺序约束体现在消息的发布次序上：OpenINC 子系统不必解析载荷内容，按收到的先后逐个下发即可。</p>
+</li>
+<li>
+<p>每条消息的写入 <strong>MUST</strong> 在节点侧原子生效；节点逐条回执，OpenINC 子系统得到回执后通过 <code>CRT_SwitchCfged</code>（删除时 <code>DSTR_SwitchDeled</code>）类型消息把结果交给网络管理子系统；</p>
+</li>
+<li>
+<p>组级 all-or-nothing 由网络管理子系统编排：任一节点失败则对已成功节点按上表逆序下发删除操作回滚，并写入配置状态把 <code>GroupRequest</code> 置 <code>FAILED</code>（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>），随后通过 <code>CRT_GroupBuilt1</code> 类型消息通知用户策略子系统（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）。</p>
+</li>
+</ol>
+<h4 id="335-主机配置">3.3.5 主机配置<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE" class="anchor" aria-label="本节链接"></a></h4>
+<p>通信组创建时的子过程见 <a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5 节</a>（时序见<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a>），销毁时的子过程见 <a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6 节</a>（时序见<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a>）。两种情形下主机侧 CommLib 都要相应建立或拆除该组的端侧状态：</p>
+<ol>
+<li>
+<p>用户策略子系统计算放置与资源分配后，把结果作为一个事务写入配置状态（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>），并通过 <code>CRT_GroupCfg</code> 类型消息通知网络管理子系统；</p>
+</li>
+<li>
+<p>网络管理子系统读取该事务的变更集，把其中的主机配置部分按 <code>host_id</code> 分组，逐主机发布一条 <code>CRT_HostCfg</code> 类型消息（<code>category = HOST</code>），OpenINC 子系统订阅并取出配置；</p>
+</li>
+<li>
+<p>OpenINC 子系统根据 <code>host_id</code> 选取对应 CommLib 连接下发 <code>HostConfig</code> 消息；</p>
+</li>
+<li>
+<p>下发内容：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>来源</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首跳交换机端点 <code>&lt;IP, QP&gt;</code></td>
+<td>放置结果</td>
+<td>CommLib 建 RoCE 连接的对端</td>
+</tr>
+<tr>
+<td>本 rank 端点的 QP 与初始 PSN</td>
+<td>QP：CommLib 本地创建并经 CommunicatorJoin 上报；初始 PSN：IncManager 统一配置</td>
+<td>Mode-II 和 Mode-III <strong>MUST</strong> 全组相同初始 PSN（<a href="01-data-plane.html#42-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B8%8E%E9%94%80%E6%AF%81">数据面 4.2 节</a>）</td>
+</tr>
+<tr>
+<td>消息窗口 <code>W</code>、报文槽数 <code>N</code></td>
+<td>依据约定的每消息最大报文数 <code>M</code>、路径与可用缓冲计算</td>
+<td>端侧滑动窗口流控（数据面 <a href="01-data-plane.html#%E5%9B%BE-5-commlib-%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E6%B5%81%E6%8E%A7allreduce">图 5</a>）</td>
+</tr>
+<tr>
+<td>模式 / 原语 / 数据类型 / 规约算子</td>
+<td>建组参数</td>
+<td>端侧原语行为</td>
+</tr>
+<tr>
+<td>MTU、是否可复现</td>
+<td>能力交集</td>
+<td>端侧分片与缓冲</td>
+</tr>
+</tbody>
+</table>
+</div></li>
+<li>
+<p>CommLib 使用入组前已创建并上报的本地 QP，按 HostConfig 完成对端、初始 PSN 等连接参数配置，并建立端侧窗口与结果缓冲后回 <code>HostConfigAck</code>；<strong>MUST NOT</strong> 因 HostConfig 重新创建或更换已上报的 QP。</p>
+</li>
+<li>
+<p>OpenINC 子系统收到 <code>HostConfigAck</code> 后通过 <code>CRT_HostCfged</code> 类型消息通知网络管理子系统，后者写入配置状态回填 <code>HostRule</code>（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>）。</p>
+</li>
+</ol>
+<p><strong>通信组销毁时</strong>：</p>
+<ol>
+<li>OpenINC 子系统收到 CommLib 的 <code>CommunicatorLeave</code>，通过 <code>DSTR_GroupLeave</code> 类型消息通知网络管理子系统；</li>
+<li>收齐全部成员的 Leave 后，网络管理子系统通过 <code>DSTR_GroupN</code> 类型消息请求回收，用户策略子系统在一个事务内删除该组的全部配置状态对象并通过 <code>DSTR_GroupDel</code> 类型消息交回 <code>txn_id</code>（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>）；网络管理子系统读取变更集生成删除操作，先逐主机发布 <code>DSTR_HostDel</code>（<code>HostConfig</code> 的 <code>is_delete</code> 置位），再按 <a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>四类的逆序逐节点发布 <code>DSTR_SwitchDel(TBL)</code> → <code>DSTR_SwitchDel(EP)</code> → <code>DSTR_SwitchDel(CTX)</code> → <code>DSTR_SwitchDel(RB)</code>；</li>
+<li>主机端 CommLib 拆 QP 并释放端侧状态；交换机 IncAgent 删除本机 INC 配置。</li>
+</ol>
+<p>先主机后交换机的理由见 <a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6 节</a>第 4 条：反序会导致端侧继续发包而交换机已无对应上下文。</p>
+<h4 id="336-节点配置读取">3.3.6 节点配置读取<a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96" class="anchor" aria-label="本节链接"></a></h4>
+<p>用于一致性检查（<a href="#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7">第 6 节</a>）与故障恢复。</p>
+<ol>
+<li>
+<p>网络管理子系统通过 <code>AUDIT_Request</code> 类型消息（上下文 <code>node_id</code>、对象类型过滤）通知 OpenINC 子系统；</p>
+</li>
+<li>
+<p>OpenINC 子系统下发 <code>ReadState</code> 消息，节点回 <code>ReadStateReply</code>（可分片，<code>MORE</code> 标志置位表示后续还有）；</p>
+</li>
+<li>
+<p>读取内容：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>节点类型</th>
+<th>可读对象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>交换机</td>
+<td>查询表规则及计数器、上下文、资源块分配区间、端点</td>
+</tr>
+<tr>
+<td>主机</td>
+<td>通信组端侧状态（GID、窗口参数、序列号进度）、RDMA 连接状态（QP 号、QP 状态机、对端）</td>
+</tr>
+</tbody>
+</table>
+</div></li>
+<li>
+<p>OpenINC 子系统通过 <code>AUDIT_Reply</code> 类型消息把读到的对象交给网络管理子系统，后者读取物理状态与配置状态逐项比对（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）。</p>
+</li>
+</ol>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="4-网络管理子系统">4 网络管理子系统<a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F" class="anchor" aria-label="本节链接"></a></h2>
+<p>网络管理子系统是 IncManager 的业务中枢：合成拓扑、受理请求、生成规则、编排下发，并充当 OpenINC 子系统与用户策略子系统之间唯一的中介。它不保存持久状态 —— 一切状态经状态事件子系统读写（<a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a>）。</p>
+<h3 id="41-子系统状态">4.1 子系统状态<a href="#41-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81" class="anchor" aria-label="本节链接"></a></h3>
+<p>本子系统不保存任何持久状态，内存中只有编排所需的瞬时索引：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>状态</th>
+<th>内容</th>
+<th>生命周期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>在途请求索引</td>
+<td><code>req_id</code> → 尚未回流的 <code>CRT_SwitchCfged</code> / <code>CRT_HostCfged</code> / <code>DSTR_HostDeled</code> / <code>DSTR_SwitchDeled</code> 集合、超时计时器</td>
+<td>随请求从 <code>PENDING</code> 到 <code>DONE</code> / <code>FAILED</code></td>
+</tr>
+<tr>
+<td>拓扑探索计时器</td>
+<td>每端口的 LLDP 重发与老化计时（<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3 节</a>）</td>
+<td>随端口存在</td>
+</tr>
+<tr>
+<td>巡检计时器</td>
+<td><code>CONFIG_AUDIT_INTERVAL</code> 周期（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）</td>
+<td>常驻</td>
+</tr>
+</tbody>
+</table>
+</div><p>进程重启后这些全部丢失且可重建：读取配置状态中 <code>state ∈ {PENDING, RESOLVED}</code> 的 <code>GroupRequest</code> 即可恢复在途请求的编排（已回流的结果已回填在配置状态的 oper 字段里，未回流的按超时处理）；计时器按<a href="#9-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC">第 9 节</a>缺省值重启。权威状态在状态事件子系统（<a href="#23-incmanager-%E7%9A%84%E7%8A%B6%E6%80%81">2.3 节</a>）。</p>
+<h3 id="42-子系统服务及工作流程">4.2 子系统服务及工作流程<a href="#42-%E5%AD%90%E7%B3%BB%E7%BB%9F%E6%9C%8D%E5%8A%A1%E5%8F%8A%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B" class="anchor" aria-label="本节链接"></a></h3>
+<h4 id="421-网络管理子系统订阅-openinc-子系统的消息">4.2.1 网络管理子系统订阅 OpenINC 子系统的消息<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF" class="anchor" aria-label="本节链接"></a></h4>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>订阅的消息</th>
+<th>处理动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INIT_NodeJoin</code> 节点已建连</td>
+<td>写入物理状态：建立或更新 <code>PhysicalNode.oper_state</code>（上下文 <code>role</code> 区分交换机与主机）；随即通过 <code>INIT_CapReq</code> 通知 OpenINC 子系统</td>
+</tr>
+<tr>
+<td><code>INIT_CapReply</code> 能力已上报</td>
+<td>在一个事务内写入物理状态：<code>PhysicalNode</code> 与 <code>NodePort</code>；随后对每个端口通过 <code>INIT_LldpSend</code> 通知 OpenINC 子系统发出 LLDP</td>
+</tr>
+<tr>
+<td><code>INIT_LldpRecv</code> 收到 LLDP</td>
+<td>写入物理状态：记录单向可达关系；两向齐备则合成 <code>Link(UP)</code>，否则 <code>HALF</code>。初始化阶段收敛后通过 <code>INIT_TopoChanged</code> 通知用户策略子系统；运行期新增链路通过 <code>EXPT_PhyChange</code> 通知</td>
+</tr>
+<tr>
+<td><code>CRT_GidReq</code> 建组请求</td>
+<td>分配 GID，写入配置状态：<code>IncTree(CREATED)</code> 与 <code>GroupRequest(CREATE, RESOLVED)</code>；通过 <code>CRT_GidReply</code> 通知 OpenINC 子系统回复</td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoin</code> 入组请求</td>
+<td>写入配置状态：<code>GroupRequest(JOIN)</code>，<code>joined_count += 1</code>；收齐全部成员则置 <code>PENDING</code>，通过 <code>CRT_GroupJoinN</code> 通知用户策略子系统（<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a>）</td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfged</code> 交换机配置结果</td>
+<td>写入配置状态：回填 oper 字段并推进 <code>GroupRequest</code> 状态机；失败则触发逆序回滚（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>第 4 条）</td>
+</tr>
+<tr>
+<td><code>CRT_HostCfged</code> 主机配置结果</td>
+<td>写入配置状态：回填 <code>HostRule</code>；与 <code>CRT_SwitchCfged</code> 一起构成"组就绪"判据。全部就绪则写 <code>GroupRequest = DONE</code>、<code>IncTree = ACTIVE</code>，通过 <code>CRT_GroupBuilt1</code> 通知用户策略子系统、通过 <code>CRT_GroupBuilt2</code> 通知 OpenINC 子系统回复各 rank</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupLeave</code> 离组请求</td>
+<td>首个：写入配置状态 <code>IncTree.state = TEARING</code>；每个：写 <code>GroupRequest(LEAVE)</code>；收齐全部成员后置 <code>PENDING</code>，通过 <code>DSTR_GroupN</code> 通知用户策略子系统（<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a>）</td>
+</tr>
+<tr>
+<td><code>DSTR_HostDeled</code> / <code>DSTR_SwitchDeled</code> 删除结果</td>
+<td>同 <code>CRT_HostCfged</code> / <code>CRT_SwitchCfged</code>；全部确认后写 <code>GroupRequest(LEAVE) = DONE</code>、释放 GID，通过 <code>DSTR_GroupDeled1</code> 通知用户策略子系统、通过 <code>DSTR_GroupDeled2</code> 通知 OpenINC 子系统回复各 rank</td>
+</tr>
+<tr>
+<td><code>EXPT_NodeDiscon</code> 节点失联</td>
+<td>写入物理状态：该节点 <code>oper_state = DOWN</code>、其上 <code>Link</code> 置 <code>DOWN</code>；提交后通过 <code>EXPT_PhyChange</code> 通知用户策略子系统（<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2 节</a>）</td>
+</tr>
+<tr>
+<td><code>EXPT_PortStatus</code> 端口状态变化</td>
+<td>写入物理状态：<code>NodePort.oper_state</code>；端口 down 则相关 <code>Link</code> 置 <code>DOWN</code>；提交后通过 <code>EXPT_PhyChange</code> 通知用户策略子系统</td>
+</tr>
+<tr>
+<td><code>EXPT_NodeAsync</code> 数据面异步事件</td>
+<td>节点上报的 <code>CONTEXT_FAULT</code>、<code>GROUP_TIMEOUT</code>、<code>LINK_DEGRADED</code>、<code>RESOURCE_ALERT</code>（<a href="#713-%E5%85%B3%E9%94%AE%E6%B6%88%E6%81%AF">7.1.3 节</a>）；在事务内写入相关对象的 oper 字段，提交后按 <a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>判定影响范围、决定是否通过 <code>EXPT_PhyChange</code> 通知用户策略子系统</td>
+</tr>
+<tr>
+<td><code>AUDIT_Reply</code> 节点配置读取结果</td>
+<td>交给一致性检查流程（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）</td>
+</tr>
+</tbody>
+</table>
+</div><p>所有写入 <strong>MUST</strong> 在事务中进行，提交后才发布消息（<a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>约束 2）。</p>
+<h4 id="422-网络管理子系统读写状态">4.2.2 网络管理子系统读写状态<a href="#422-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AF%BB%E5%86%99%E7%8A%B6%E6%80%81" class="anchor" aria-label="本节链接"></a></h4>
+<p>本子系统对状态事件子系统的全部读写如下（接口见 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>）：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>对象</th>
+<th>时机</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>写入物理状态</td>
+<td><code>PhysicalNode</code>、<code>NodePort</code>、<code>Link</code></td>
+<td><code>INIT_NodeJoin</code> / <code>INIT_CapReply</code> / <code>INIT_LldpRecv</code>、<code>EXPT_NodeDiscon</code> / <code>EXPT_PortStatus</code>；一致性巡检发现物理偏差（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）</td>
+</tr>
+<tr>
+<td>写入配置状态</td>
+<td><code>GroupRequest</code> 全生命周期；<code>IncTree.state</code>；<code>Endpoint</code> / <code>HostRule</code> 的 oper 回填字段</td>
+<td><code>CRT_GidReq</code> / <code>CRT_GroupJoin</code> / <code>CRT_SwitchCfged</code> / <code>CRT_HostCfged</code>、<code>DSTR_GroupLeave</code> / <code>DSTR_HostDeled</code> / <code>DSTR_SwitchDeled</code></td>
+</tr>
+<tr>
+<td>读取事务变更集</td>
+<td><code>ReadTxn(txn_id)</code></td>
+<td>收到 <code>CRT_GroupCfg</code> / <code>DSTR_GroupDel</code> 后（<a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3 节</a>）</td>
+</tr>
+<tr>
+<td>读取配置状态</td>
+<td>某组的 <code>IncTree</code> 及子对象；<code>GroupRequest</code></td>
+<td>回滚时取该组已安装对象；重启恢复（<a href="#41-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81">4.1 节</a>）</td>
+</tr>
+<tr>
+<td>读取物理状态</td>
+<td>全部</td>
+<td>合成链路时核对 <code>NodePort</code>；重启恢复</td>
+</tr>
+</tbody>
+</table>
+</div><p>本子系统 <strong>MUST NOT</strong> 修改用户策略子系统写入的放置结果本身（<code>TreeNode</code>、<code>Endpoint</code> 的放置字段、<code>TreeEdge</code>、<code>LookupRule</code>、<code>SramRange</code> 的分配字段）；发现不可执行时只把 <code>GroupRequest</code> 置 <code>FAILED</code>，通过 <code>CRT_GroupBuilt1</code> 交还用户策略子系统决定。</p>
+<h4 id="423-网络管理子系统订阅用户策略子系统的消息">4.2.3 网络管理子系统订阅用户策略子系统的消息<a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF" class="anchor" aria-label="本节链接"></a></h4>
+<p>用户策略子系统只发两种消息：<code>CRT_GroupCfg</code>（一次放置的事务已提交）与 <code>DSTR_GroupDel</code>（一次回收的事务已提交），上下文都含 <code>req_id</code>、<code>gid</code>、<code>txn_id</code>。本子系统的处理相同：</p>
+<ol>
+<li>读取事务变更集 <code>ReadTxn(txn_id)</code>，得到本次新建（或删除，含提交前镜像）的全部配置对象；</li>
+<li>把变更集里的交换机部分按 <code>node_id</code> 分组，再按 <a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>的四个类别（<code>RB</code>、<code>CTX</code>、<code>EP</code>、<code>TBL</code>）拆开；主机部分按 <code>host_id</code> 分组为 <code>HOST</code> 类别，共五个类别；</li>
+<li>逐节点 / 逐主机、逐类别各发布一条消息：安装时为 <code>CRT_SwitchCfg</code>（<code>category ∈ RB/CTX/EP/TBL</code>）与 <code>CRT_HostCfg</code>（<code>HOST</code>）；删除时为 <code>DSTR_HostDel</code>（<code>HOST</code>，先发）与 <code>DSTR_SwitchDel</code>（<code>TBL → EP → CTX → RB</code> 逆序，后发）。OpenINC 子系统按收到的先后逐条下发 —— <a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a> 与 <a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5 节</a>的顺序约束即由发布次序表达 —— 并把每条的执行结果以 <code>CRT_SwitchCfged</code> / <code>CRT_HostCfged</code> / <code>DSTR_HostDeled</code> / <code>DSTR_SwitchDeled</code> 回流；</li>
+<li>逐条核对回流结果、推进 <code>GroupRequest</code> 状态机（<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1 节</a>）。</li>
+</ol>
+<h4 id="424-网络管理子系统主动通知">4.2.4 网络管理子系统主动通知<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5" class="anchor" aria-label="本节链接"></a></h4>
+<p>本子系统是唯一的中介，向上（用户策略子系统）与向下（OpenINC 子系统）主动发布的消息如下：</p>
+<p><strong>消息订阅与触发条件</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>消息</th>
+<th>订阅者</th>
+<th>触发</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INIT_TopoChanged</code> 物理状态已收敛</td>
+<td>用户策略子系统</td>
+<td>初始化阶段链路探索收敛</td>
+</tr>
+<tr>
+<td><code>EXPT_PhyChange</code> 物理状态变化</td>
+<td>用户策略子系统</td>
+<td>运行期物理状态提交变更</td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoinN</code> 请求放置</td>
+<td>用户策略子系统</td>
+<td>收齐全部 <code>N</code> 个 Join，<code>GroupRequest</code> 转 <code>PENDING</code></td>
+</tr>
+<tr>
+<td><code>DSTR_GroupN</code> 请求回收</td>
+<td>用户策略子系统</td>
+<td>收齐全部成员的 Leave，<code>GroupRequest(LEAVE)</code> 转 <code>PENDING</code></td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt1</code> / <code>DSTR_GroupDeled1</code> 请求完成</td>
+<td>用户策略子系统</td>
+<td><code>GroupRequest</code> 到达 <code>DONE</code> 或 <code>FAILED</code></td>
+</tr>
+<tr>
+<td><code>AUDIT_Alert</code> 一致性告警</td>
+<td>用户策略子系统</td>
+<td>一致性检查发现配置偏差</td>
+</tr>
+<tr>
+<td><code>INIT_CapReq</code> / <code>INIT_LldpSend</code></td>
+<td>OpenINC 子系统</td>
+<td>节点建连后 / 能力上报后</td>
+</tr>
+<tr>
+<td><code>CRT_GidReply</code> / <code>CRT_GroupBuilt2</code> / <code>DSTR_GroupDeled2</code></td>
+<td>OpenINC 子系统</td>
+<td>请求受理 / 完成</td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code> / <code>DSTR_HostDel</code> / <code>DSTR_SwitchDel</code></td>
+<td>OpenINC 子系统</td>
+<td>读取变更集之后，逐节点 / 逐主机、逐类别发布</td>
+</tr>
+<tr>
+<td><code>AUDIT_Request</code> 读取节点配置</td>
+<td>OpenINC 子系统</td>
+<td>巡检周期到</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与处理</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>消息</th>
+<th>上下文</th>
+<th>订阅者的典型反应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INIT_TopoChanged</code> 物理状态已收敛</td>
+<td>节点数、链路数</td>
+<td>读取物理状态；开始受理 <code>CRT_GroupJoinN</code></td>
+</tr>
+<tr>
+<td><code>EXPT_PhyChange</code> 物理状态变化</td>
+<td>变更的节点 / 端口 / 链路及变更类型</td>
+<td>链路 down 时读取 <code>LinkLoadView</code> 找受影响组，决策重建或降级（<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2 节</a>）</td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoinN</code> 请求放置</td>
+<td><code>req_id</code>、gid、建组参数、全体成员的 <code>&lt;rank, node_id, 端点&gt;</code></td>
+<td>读状态、算放置与分配、写配置状态、发 <code>CRT_GroupCfg</code>（<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a>）</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupN</code> 请求回收</td>
+<td><code>req_id</code>、gid、退出的 rank 列表、是否整组销毁</td>
+<td>读配置状态、在一个事务内删除、发 <code>DSTR_GroupDel</code>（<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a>）</td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt1</code> / <code>DSTR_GroupDeled1</code> 请求完成</td>
+<td><code>req_id</code>、gid、新状态、<code>reason_code</code></td>
+<td>记录结果；<code>FAILED</code> 时决定是否换策略重试</td>
+</tr>
+<tr>
+<td><code>AUDIT_Alert</code> 一致性告警</td>
+<td>告警类型、gid、<code>node_id</code>、期望值与实际值</td>
+<td>修复（重建该组）或通知管理员（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>第 4 步）</td>
+</tr>
+<tr>
+<td><code>INIT_CapReq</code> / <code>INIT_LldpSend</code></td>
+<td><code>node_id</code>（<code>INIT_LldpSend</code> 另含 <code>port_id</code>）</td>
+<td>向节点发 <code>CapabilityRequest</code> / <code>EmitLldp</code>（<a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a>、<a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3</a> 节）</td>
+</tr>
+<tr>
+<td><code>CRT_GidReply</code> / <code>CRT_GroupBuilt2</code> / <code>DSTR_GroupDeled2</code></td>
+<td><code>rpc_ctx</code>、结果（GID / 成功 / 失败原因）</td>
+<td>回复 CommLib 的 RPC</td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code> / <code>DSTR_HostDel</code> / <code>DSTR_SwitchDel</code></td>
+<td>gid、<code>category</code>（<code>RB</code> / <code>CTX</code> / <code>EP</code> / <code>TBL</code> / <code>HOST</code>）、<code>node_id</code> 或 <code>host_id</code>、<code>RuleBatch</code> 或 <code>HostConfig</code>、<code>is_delete</code></td>
+<td>按收到次序逐条下发（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a>、<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a> 节）</td>
+</tr>
+<tr>
+<td><code>AUDIT_Request</code> 读取节点配置</td>
+<td><code>node_id</code>、对象类型过滤</td>
+<td>向节点发 <code>ReadState</code>（<a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6 节</a>）</td>
+</tr>
+</tbody>
+</table>
+</div><p>两类消息的用途必须区分。发送给用户策略子系统的消息通知状态变化并请求重新计算，发送给 OpenINC 子系统的消息指示下发配置。两类消息均在事务提交后发出，订阅者读取已提交的状态。</p>
+<p>本版本中，消息总线不保证跨订阅者的投递顺序。系统的定序点是状态事件子系统的事务提交（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>第 4 条），当前设计不依赖跨订阅者顺序。</p>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="5-用户策略子系统参考设计">5 用户策略子系统（参考设计）<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1" class="anchor" aria-label="本节链接"></a></h2>
+<p>策略子系统可插拔。IncManager <strong>MUST</strong> 内置以下三类策略，并 <strong>SHOULD</strong> 暴露统一钩子供外部策略实现：</p>
+<pre><code class="language-text">interface PlacementPolicy {
+    rpc Eligible          (JoinParams, PhysicalSnapshot, ViewSnapshot) returns (bool, Reason);
+    rpc BuildTree         (JoinParams, PhysicalSnapshot, ViewSnapshot) returns (IncTreeSpec[]);
+    rpc AllocateResources (IncTreeSpec, ViewSnapshot)                  returns (Allocation);
+    rpc OnRelease         (gid)                                        returns (Actions);
+}
+</code></pre>
+<p>三类策略共用同一骨架：读状态 → 跑算法 → 写配置 → 发 <code>CRT_GroupCfg</code>。策略以 <code>policy_id</code> 在建组时指定，缺省由 IncManager 配置。</p>
+<p>策略的触发流程。策略子系统不主动轮询，由以下六类信号驱动：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>触发源</th>
+<th>消息</th>
+<th>典型动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新的建组请求</td>
+<td><code>CRT_GroupJoinN</code>（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>、<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE">图 4</a>）</td>
+<td>为该组做放置与资源分配</td>
+</tr>
+<tr>
+<td>新的销毁请求</td>
+<td><code>DSTR_GroupN</code>（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>、<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA">图 5</a>）</td>
+<td>计算回收方案，删除该组的全部配置状态对象</td>
+</tr>
+<tr>
+<td>下发结果回流</td>
+<td><code>CRT_GroupBuilt1</code> / <code>DSTR_GroupDeled1</code>（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）</td>
+<td><code>DONE</code> 记账收尾；<code>FAILED</code> 决定是否换策略重试</td>
+</tr>
+<tr>
+<td>拓扑或资源变化</td>
+<td><code>INIT_TopoChanged</code> / <code>EXPT_PhyChange</code>（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）</td>
+<td>查 <code>LinkLoadView</code> 找出受影响的活跃组，决定重建、迁移或降级</td>
+</tr>
+<tr>
+<td>一致性告警</td>
+<td><code>AUDIT_Alert</code>（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）</td>
+<td>修复（重建该组）或通知管理员</td>
+</tr>
+<tr>
+<td>周期性重算</td>
+<td>本地定时器（<code>POLICY_RECOMPUTE_INTERVAL</code>，缺省 300 s）</td>
+<td>全局扫描碎片与负载倾斜，必要时对空闲组做整理</td>
+</tr>
+</tbody>
+</table>
+</div><p>其中 <code>EXPT_PhyChange</code> 是可选订阅 —— 只关心新建组的简单策略可以不订阅它；需要对故障做反应的策略（如 EDT 在链路 down 后另择树）<strong>SHOULD</strong> 订阅。周期性重算 <strong>MAY</strong> 由实现方关闭。</p>
+<p>策略的下发流程。策略子系统不直接与 OpenINC 子系统通信，也不自己下发任何规则。它把算好的结果写入配置状态、再发一条消息即告完成：</p>
+<ol>
+<li>策略子系统在一个事务内写入本次放置的全部结果（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>约束 2），得到 <code>txn_id</code>；</li>
+<li>策略子系统通过 <code>CRT_GroupCfg</code> 类型消息（回收时 <code>DSTR_GroupDel</code>）把 <code>req_id</code>、<code>gid</code>、<code>txn_id</code> 交给网络管理子系统 —— 这是策略子系统发出的仅有的两种消息；</li>
+<li>网络管理子系统读取变更集，按 <a href="#423-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.3 节</a>把结果分成五个类别，逐节点 / 逐主机、逐类别发布 <code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code>（回收时 <code>DSTR_HostDel</code> / <code>DSTR_SwitchDel</code>）；</li>
+<li>OpenINC 子系统按收到次序执行下发（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a>、<a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a> 节），执行结果回流；</li>
+<li>网络管理子系统核对结果，推进 <code>GroupRequest</code> 状态机，并以 <code>CRT_GroupBuilt1</code>（回收时 <code>DSTR_GroupDeled1</code>）把 <code>DONE</code> / <code>FAILED</code> 通知回策略子系统；失败则先按 <a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>逆序回滚。</li>
+</ol>
+<p>这条链路保证了策略只表达意图、不承担下发，也使得任何一次下发失败都能收敛到统一的回滚路径。</p>
+<h3 id="51-策略一边不重叠树edge-disjoint-tree">5.1 策略一：边不重叠树（Edge-Disjoint Tree）<a href="#51-%E7%AD%96%E7%95%A5%E4%B8%80%E8%BE%B9%E4%B8%8D%E9%87%8D%E5%8F%A0%E6%A0%91edge-disjoint-tree" class="anchor" aria-label="本节链接"></a></h3>
+<p>适用：固定功能硬件。这类交换机复用静态入口缓冲、无法虚拟化，一个物理端口通常只能服务一个通信组，因此多棵聚合树不得共享任何一条边。</p>
+<p>读取状态：<code>ReadPhysical</code>（节点与链路）、<code>ReadView(LinkLoadView)</code>（哪些边已被占用）。</p>
+<p><strong>算法（Clos 候选根）</strong>：</p>
+<ol>
+<li>从拓扑中移除所有已被活跃 EDT 占用的边；</li>
+<li>自低层向高层逐层扫描交换机；</li>
+<li>找到最低的那一层，使该层存在交换机能在不经过更高层的前提下到达全部组成员；</li>
+<li>返回这些交换机作为候选根；无候选则 <code>Eligible</code> 失败，<code>Request=FAILED(NO_EDT)</code>。</li>
+</ol>
+<p>EDT 把树的放置与资源分配解耦：先定树，再在每个树节点上独立分配 SRAM。</p>
+<p>写入配置：<code>IncTree</code> + 各 <code>TreeNode</code> + <code>Endpoint</code> + <code>TreeEdge</code> + 每节点整块 <code>SramRange</code> + <code>LookupRule</code>。因为边独占，同一入端点上的报文必定属于同一个组，<code>match_tuple</code> 无需区分并发组 —— 匹配可以退化到“入端点加 <code>match_opcode</code>”这一粗粒度。</p>
+<h3 id="52-策略二空间复用spatial-multiplexing">5.2 策略二：空间复用（Spatial Multiplexing）<a href="#52-%E7%AD%96%E7%95%A5%E4%BA%8C%E7%A9%BA%E9%97%B4%E5%A4%8D%E7%94%A8spatial-multiplexing" class="anchor" aria-label="本节链接"></a></h3>
+<p>适用：多租户并发。把单层静态划分推广到集群级多层拓扑，让多个互不干扰的组同时存在。</p>
+<p>读取状态：<code>ReadPhysical</code>、<code>ReadView(NodeSramView)</code>（各节点空闲区间与最大空洞）、<code>ReadView(LinkLoadView)</code>（<code>path_width</code>）。</p>
+<p>算法（联合优化）：不再把放置与分配分开，而是以 path width 作为联合度量 —— 同时考虑可用带宽与可用 SRAM 容量。Clos 上用贪心迭代自低层向高层扫描，输出候选 IncTree 的 Pareto 前沿：</p>
+<ul>
+<li>一端是浅树：跳数少、时延低，适合同步类原语（Barrier、小消息 AllReduce）；</li>
+<li>另一端是深树：跳数多但沿路聚合缓冲总量大、吞吐高，适合大消息训练流量；</li>
+<li>注意：本策略可能故意选择更长的路径 —— 若其更大的聚合缓冲能换来更高的总吞吐。</li>
+</ul>
+<p>由管理员策略或建组请求里的 <code>message_size_hint</code> 在前沿上选点。</p>
+<p>写入配置：与 EDT 的关键差别是匹配域必须足够精确以区分并发组 —— <code>match_tuple</code> <strong>MUST</strong> 用满 (SIP, DIP, Dest-QP) 三元组，再加 <code>match_opcode</code>（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>）。同一物理节点上多组规则并存，靠 <code>match_tuple</code> 的精确匹配在数据面区分，靠 <code>gid + node_id + rule_id</code> 联合主键（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>）在控制面回收；<code>SramRange</code> 之间互不重叠。</p>
+<h3 id="53-策略三时间复用temporal-multiplexing">5.3 策略三：时间复用（Temporal Multiplexing）<a href="#53-%E7%AD%96%E7%95%A5%E4%B8%89%E6%97%B6%E9%97%B4%E5%A4%8D%E7%94%A8temporal-multiplexing" class="anchor" aria-label="本节链接"></a></h3>
+<p>适用：高利用率、允许超订的场景。让多个组分时共享同一块物理 SRAM。</p>
+<p>读取状态：同 <a href="#52-%E7%AD%96%E7%95%A5%E4%BA%8C%E7%A9%BA%E9%97%B4%E5%A4%8D%E7%94%A8spatial-multiplexing">5.2 节</a>，外加各组的占空比（duty cycle）历史（由 <code>NodeSramView.oversubscribed_bytes</code> 与组的调用统计得出）。</p>
+<p>容量模型：节点可用容量 = 未分配空间 + 按占空比加权的超订块。一块 SRAM 若被某组占用但该组只在 30% 的时间里真正通信，其 70% 可计入其他组的可用容量。</p>
+<p>算法：在加权容量模型下做联合放置与分配 —— 拥塞环境下仍可能找到可行解。互斥保障有两条路径：</p>
+<ul>
+<li>首选：调度错峰。由上层作业调度器保证共享同一资源的组不并发调用。3D 并行训练是天然场景 —— 张量并行（TP）与数据并行（DP）组的通信相位本就交替，可无竞争地共享同一硬件；</li>
+<li>竞争回退（去中心或无法调度时）。组在交换机驻留的记录器上以 FCFS 抢锁；若未能锁定整棵树的全部资源，则执行 all-or-nothing 释放并回退到主机侧通信（如 NCCL），防止半占用、保证全系统推进。</li>
+</ul>
+<p>写入配置：在 <a href="#52-%E7%AD%96%E7%95%A5%E4%BA%8C%E7%A9%BA%E9%97%B4%E5%A4%8D%E7%94%A8spatial-multiplexing">5.2 节</a>基础上额外写入 —— <code>SramRange.oversubscribed = true</code>（允许区间重叠，但受 <a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>约束 3 限制在同租户内）；记录器对象（承载 FCFS 锁），建组时安装、销毁时回收。<code>OnRelease</code> <strong>MUST</strong> 精确回收本组区间，不得误删共享区间上其他组的记录。</p>
+<h3 id="54-三类策略对比">5.4 三类策略对比<a href="#54-%E4%B8%89%E7%B1%BB%E7%AD%96%E7%95%A5%E5%AF%B9%E6%AF%94" class="anchor" aria-label="本节链接"></a></h3>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>比较项</th>
+<th>边不重叠树</th>
+<th>空间复用</th>
+<th>时间复用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>边可否共享</td>
+<td>否</td>
+<td>是</td>
+<td>是</td>
+</tr>
+<tr>
+<td>SRAM 区间可否重叠</td>
+<td>否</td>
+<td>否</td>
+<td>是（超订，限同租户）</td>
+</tr>
+<tr>
+<td>放置与分配</td>
+<td>解耦（先树后资源）</td>
+<td>联合优化（path width）</td>
+<td>联合优化（加权容量）</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>候选根集合</td>
+<td>Pareto 前沿</td>
+<td>可行解加互斥方案</td>
+</tr>
+<tr>
+<td>匹配域精度</td>
+<td>粗（入端点加 OpCode）</td>
+<td>精确（三元组加 OpCode）</td>
+<td>精确加记录器</td>
+</tr>
+<tr>
+<td>失败处理</td>
+<td><code>NO_EDT</code></td>
+<td><code>RESOURCE_EXHAUSTED</code></td>
+<td>回退主机通信</td>
+</tr>
+<tr>
+<td>适用硬件</td>
+<td>固定功能</td>
+<td>可虚拟化</td>
+<td>可虚拟化且可调度</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="6-系统稳健性">6 系统稳健性<a href="#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7" class="anchor" aria-label="本节链接"></a></h2>
+<p>本节合并配置一致性检查与容错机制 —— 两者都在回答同一个问题：当设备实际状态与控制器意图发生偏离时，系统如何发现并收敛。</p>
+<h3 id="61-配置与状态一致性检查">6.1 配置与状态一致性检查<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5" class="anchor" aria-label="本节链接"></a></h3>
+<p>正常路径是单向的：用户策略子系统写配置状态并发 <code>CRT_GroupCfg</code> → 网络管理子系统读取变更集、发 <code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code> → OpenINC 子系统向设备安装规则。这条路径只保证“意图被下发过”，不保证“设备现在仍与意图一致”—— 设备可能被带外修改、掉电重启、或下发时部分失败而未被察觉。</p>
+<p><strong>因此增加一条反向核对闭环</strong>：</p>
+<ol>
+<li>网络管理子系统周期性（<code>CONFIG_AUDIT_INTERVAL</code>，缺省 60 s）通过 <code>AUDIT_Request</code> 类型消息让 OpenINC 子系统读取各节点的实际配置（<a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6 节</a>）；</li>
+<li>OpenINC 子系统把读到的结果通过 <code>AUDIT_Reply</code> 类型消息交给网络管理子系统；</li>
+<li>网络管理子系统读取物理状态与配置状态，与之逐项比对；</li>
+<li>发现不一致时，网络管理子系统通过 <code>AUDIT_Alert</code> 类型消息通知用户策略子系统，后者决定修复（如重建该组）或通知管理员。</li>
+</ol>
+<p><strong>比对与处置分两条支路</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>不一致的类别</th>
+<th>判定依据</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>物理状态不一致</td>
+<td>节点上报的端口、速率、SRAM 总量等与 <code>PhysicalNode</code> / <code>NodePort</code> 不符</td>
+<td>写入物理状态（视图状态由状态事件子系统随之派生）；随后通过 <code>EXPT_PhyChange</code> 通知用户策略子系统</td>
+</tr>
+<tr>
+<td>配置状态不一致</td>
+<td>设备上的查询表规则、上下文、资源块区间、主机端侧状态与 <code>LookupRule</code> / <code>SramRange</code> / <code>HostRule</code> 不符</td>
+<td>不自动修改配置状态，直接通过 <code>AUDIT_Alert</code> 通知用户策略子系统，并上报网络管理员</td>
+</tr>
+</tbody>
+</table>
+</div><p>两者处置不同的理由：物理状态的真值在设备侧（设备实际有多少端口、多大 SRAM，控制器只是观测者），发现偏差就该以设备为准更新；配置状态的真值在控制器侧（那是控制器下发的意图），设备与之不符说明中间出了问题，此时以任何一方为准都可能是错的。</p>
+<p><strong>具体告警类型</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>告警</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CONFIG_MISSING</code></td>
+<td>设备上缺少配置状态中存在的对象</td>
+</tr>
+<tr>
+<td><code>CONFIG_ORPHAN</code></td>
+<td>设备上多出配置状态中不存在的对象</td>
+</tr>
+<tr>
+<td><code>CONFIG_MISMATCH</code></td>
+<td>同一对象字段值不一致（附期望值与实际值）</td>
+</tr>
+</tbody>
+</table>
+</div><p>网络管理子系统只告警，不自动修复。之所以不自动重下发：其一，不一致的成因未知（带外修改、硬件故障、控制器自身缺陷），盲目覆盖会掩盖真实问题；其二，巡检可能与正在进行的建组或销毁事务交叠，自动修复有与在途变更相互踩踏的风险。修复与否由用户策略子系统决定：可对受影响组走重建路径（<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2 节</a>），或上报管理员、经确认后触发组重初始化。</p>
+<p>与重连校验的区别：重连校验是事件驱动的一次性核对（节点重连时由节点主动上报摘要）；本节是正常运行期间由控制器主动发起的周期性巡检，两者互补。</p>
+<h3 id="62-故障检测和转移">6.2 故障检测和转移<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB" class="anchor" aria-label="本节链接"></a></h3>
+<p>保活机制见 <a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1 节</a>。节点会话状态机：<code>INIT → ACTIVE ⇄ PROBING → RECONNECT → ACTIVE</code>，任一状态遇本地故障或优雅关闭转 <code>SHUTDOWN</code>。<code>PROBING</code> 期间保留已装表项，拒绝新指令。</p>
+<p>节点与 IncManager 失联时进入失联保持（fail-secure）：</p>
+<ul>
+<li>已安装的规则与资源块 <strong>MUST NOT</strong> 被擦除，数据面继续运行；</li>
+<li>仅带老化时间的表项按期老化，并缓存移除事件，重连后补发；</li>
+<li>ETH+ 不支持失联自治（fail-standalone）—— 节点无自主决策权，不得在失联期间自行改变已装配置。</li>
+</ul>
+<p>控制器失联期间不能建立新组。仅当已安装规则保持有效且数据路径正常时，已建组才可继续运行。</p>
+<p><strong>失联事件在子系统间的流转</strong>：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>子系统</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>OpenINC</td>
+<td>检测到 Echo 超时或连接断开，通过 <code>EXPT_NodeDiscon</code> 通知网络管理子系统（<a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1 节</a>）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>网络管理</td>
+<td>写入物理状态：在事务内把该 <code>PhysicalNode.oper_state</code> 置 <code>DOWN</code>，相关 <code>Link</code> 置 <code>DOWN</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>网络管理</td>
+<td>提交后通过 <code>EXPT_PhyChange</code> 通知用户策略子系统（<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4 节</a>）</td>
+</tr>
+<tr>
+<td>4</td>
+<td>用户策略</td>
+<td>收到通知，读取视图状态 <code>LinkLoadView</code> 找出受影响的 <code>IncTree</code> 集合</td>
+</tr>
+<tr>
+<td>5</td>
+<td>用户策略</td>
+<td>对每个受影响组决策：重建（另择路径，在一个事务内写新配置状态，发 <code>CRT_GroupCfg</code>）或降级（在一个事务内删除该组配置状态，发 <code>DSTR_GroupDel</code>；CommLib 收到 <code>HostConfig</code> 删除即回退主机通信）</td>
+</tr>
+<tr>
+<td>6</td>
+<td>网络管理</td>
+<td>读取变更集，生成规则差分并逐节点 / 逐类别发布 <code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code>（重建）或 <code>DSTR_HostDel</code> / <code>DSTR_SwitchDel</code>（降级）</td>
+</tr>
+<tr>
+<td>7</td>
+<td>OpenINC</td>
+<td>按收到次序向节点安装或删除规则，结果经 <code>CRT_SwitchCfged</code> / <code>CRT_HostCfged</code> / <code>DSTR_HostDeled</code> / <code>DSTR_SwitchDeled</code> 回流</td>
+</tr>
+</tbody>
+</table>
+</div><p>注意第 4 步：策略子系统不直接接收故障事件，只收状态变化通知。故障因此天然被序列化到状态提交点之后，不存在“策略先于拓扑更新看到故障”的竞态。</p>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="7-系统实现方法参考">7 系统实现方法参考<a href="#7-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83" class="anchor" aria-label="本节链接"></a></h2>
+<p>本节为实现参考（informational），不构成规范性约束。实现方 <strong>MAY</strong> 采用其他等效方案。</p>
+<h3 id="71-openinc-协议">7.1 OpenINC 协议<a href="#71-openinc-%E5%8D%8F%E8%AE%AE" class="anchor" aria-label="本节链接"></a></h3>
+<h4 id="711-消息公共头">7.1.1 消息公共头<a href="#711-%E6%B6%88%E6%81%AF%E5%85%AC%E5%85%B1%E5%A4%B4" class="anchor" aria-label="本节链接"></a></h4>
+<pre><code class="language-protobuf">message CtrlHeader {
+    uint16  version;        // OpenINC 线编码 = 0x0024；文档版本 v1.2
+    uint16  msg_type;
+    uint32  length;         // 报文总长（含头），字节
+    uint64  xid;            // 事务 ID；应答回填同值
+    uint32  src_node_id;
+    uint32  dst_node_id;
+    uint64  timestamp_ns;
+    uint8   flags;          // ACK_REQ | URGENT
+    uint8   reserved[3];
+}
+</code></pre>
+<p><code>msg_type</code> 编码空间：<code>0x0000-</code> 会话；<code>0x0100-</code> 能力；<code>0x0200-</code> 拓扑；<code>0x0300-</code> 配置下发；<code>0x0400-</code> 状态读取；<code>0x0500-</code> 异步事件；<code>0xF000-</code> 厂商私有。</p>
+<p>版本说明：本组三册文档统一为 v1.2；OpenINC 公共头的 version 线编码仍为 <code>0x0024</code>。文档版本与线编码是两个不同标识，<strong>MUST NOT</strong> 从 v1.2 推导或替换为 <code>0x0012</code>。</p>
+<h4 id="712-rpc-接口定义">7.1.2 RPC 接口定义<a href="#712-rpc-%E6%8E%A5%E5%8F%A3%E5%AE%9A%E4%B9%89" class="anchor" aria-label="本节链接"></a></h4>
+<p>Hello 仅由 IncManagerService 提供，由 IncAgent / CommLib 主动调用。Echo 在两侧服务中均提供，支持 <a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1 节</a>的双向保活；连接仍由节点主动建立。</p>
+<p>若采用 <a href="#711-%E6%B6%88%E6%81%AF%E5%85%AC%E5%85%B1%E5%A4%B4">7.1.1 节</a>所示固定头封装，按字段顺序紧凑排列时头长为 36 字节，不含编译器填充。<code>length</code> 包括头和该帧的消息体。接收方先校验长度下界、双方约定的上限和版本，再收齐帧并按约定的类型解码。每个在途请求以 <code>xid</code> 关联响应，流式响应需能识别同一请求的结束。采用自带分帧的 RPC 框架时，须明确公共头字段的等效承载方式，不能把示例结构体直接拼到框架帧前。</p>
+<pre><code class="language-protobuf">// —— 节点侧实现，IncManager 调用 ——
+service IncNodeService {
+    rpc Echo              (EchoRequest)       returns (EchoReply);
+    rpc GetCapabilities   (CapabilityRequest) returns (CapabilityReply);
+    rpc EmitLldp          (EmitLldpRequest)   returns (Ack);          // 仅交换机 / 主机端口
+    rpc ApplyRules        (RuleBatch)         returns (RuleBatchAck); // 仅 IncAgent
+    rpc ApplyHostConfig   (HostConfig)        returns (HostConfigAck);// 仅 CommLib
+    rpc ReadState         (ReadStateRequest)  returns (stream ReadStateReply);
+}
+
+// —— IncManager 侧实现，节点调用 ——
+service IncManagerService {
+    rpc Hello             (HelloRequest)      returns (HelloReply);
+    rpc ReportAsync       (AsyncEvent)        returns (Ack);   // 端口状态、LLDP 收报、数据面故障
+    rpc Echo              (EchoRequest)       returns (EchoReply); // 节点发起保活
+    rpc CommunicatorCreate(CreateRequest)     returns (CreateReply);   // 仅 CommLib
+    rpc CommunicatorJoin  (JoinRequest)       returns (JoinReply);     // 仅 CommLib
+    rpc CommunicatorLeave (LeaveRequest)      returns (LeaveReply);    // 仅 CommLib
+}
+</code></pre>
+<h4 id="713-关键消息">7.1.3 关键消息<a href="#713-%E5%85%B3%E9%94%AE%E6%B6%88%E6%81%AF" class="anchor" aria-label="本节链接"></a></h4>
+<p><code>max_fanin</code> 是交换机在本机安装规则时使用的能力上限，不属于 <code>CapabilityReply</code>。控制器不能将端点总数上限等同于单个聚合点的最大扇入度。设备校验失败时按规则批次的失败与回滚流程处理。</p>
+<pre><code class="language-protobuf">message CapabilityReply {
+    uint32 node_id;  enum { SWITCH, HOST } node_role;
+    bitmask supported_modes, supported_primitives, supported_data_types, supported_reduce_ops;
+    bool    reproducible_capable;
+    uint32  sram_total_bytes, sram_min_rb_bytes, sram_alignment;
+    uint32  max_groups, max_endpoints, max_pipes, payload_mtu_max;
+    repeated PortInfo ports;          // port_id, mac, ip, speed_bps, oper_state
+}
+
+message EmitLldpRequest { uint32 port_id; bytes tlv_payload; }   // TLV 内含本节点与本端口标识
+
+message AsyncEvent {
+    enum { PORT_STATUS, LLDP_RECEIVED, CONTEXT_FAULT, GROUP_TIMEOUT,
+           LINK_DEGRADED, RESOURCE_ALERT } type;
+    uint32 node_id, port_id;
+    // LLDP_RECEIVED 专用：报文里携带的对端标识
+    uint32 peer_node_id, peer_port_id;
+    bytes  detail;
+}
+
+message RuleBatch {                    // 一个节点上、一个类别的一批变更
+    uint64 gid;
+    enum { RB, CTX, EP, TBL } category;     // 与 CRT_SwitchCfg / DSTR_SwitchDel 上下文的 category 一致
+    repeated RbAlloc        rb_allocs;      // category == RB
+    repeated ContextMod     contexts;       // category == CTX
+    repeated EndpointConfig endpoints;      // category == EP
+    repeated PipeConfig     pipes;          // category == EP（仅 Mode-III）
+    repeated TableEntryMod  table_entries;  // category == TBL
+    bool    is_delete;                      // 置位时表示删除该类别的对象
+}
+// 类别之间的先后由网络管理子系统的发布次序决定，本消息内不再表达顺序（3.3.4 节）
+
+message HostConfig {
+    uint64 gid;  uint32 rank_id;
+    IpQp   peer_switch_ep;      // 首跳交换机端点
+    uint32 local_qp, psn_init;  // 本 rank 端点 QP 与初始序列号
+    uint32 window_w, array_n;   // 端侧窗口与状态数组长度
+    uint8  mode, primitive, data_type, reduce_op;
+    uint32 mtu;  bool reproducible;
+    bool   is_delete;
+}
+</code></pre>
+<p><code>window_w</code> 以消息计，<code>array_n</code> 以报文槽计。每条消息最大报文数 <code>M</code> 由部署时的分片约定确定，不从总数据长度或 MTU 单独推断。控制器、主机和交换机必须使用一致的上界。无法确认上界或容量不足时不得启用该配置。</p>
+<h4 id="714-第-3-节各服务的伪代码">7.1.4 第 3 节各服务的伪代码<a href="#714-%E7%AC%AC-3-%E8%8A%82%E5%90%84%E6%9C%8D%E5%8A%A1%E7%9A%84%E4%BC%AA%E4%BB%A3%E7%A0%81" class="anchor" aria-label="本节链接"></a></h4>
+<pre><code class="language-text">// publish(type, ctx) / on_message(type, msg) 即 2.2 节定义二的发布 / 订阅，经状态事件子系统（7.2 节）
+// 3.3.1 建连与保活（OpenINC 子系统侧）
+on_new_connection(conn):
+    hello = conn.recv()
+    // 由受信任的节点登记信息核对连接身份与 UUID，得到 node_id。若携带源节点编号，也须一致。
+    node_id = resolve_verified_node(conn, hello.node_uuid)
+    if node_id is None: conn.close(); return
+    ver = highest_common(hello.versions, LOCAL_VERSIONS)
+    if ver is None: conn.send(HelloReply(accepted=false)); conn.close(); return
+    conn.send(HelloReply(negotiated_version=ver, accepted=true))
+    sessions[node_id] = Session(conn, ver, node_id=node_id, uuid=hello.node_uuid,   // 连接表按 node_id 索引
+                                      role=hello.role, state=ACTIVE, last_echo=now())
+    publish("INIT_NodeJoin", {node_id: node_id, role: hello.role,
+                              negotiated_version: ver, node_uuid: hello.node_uuid})
+
+every ECHO_INTERVAL:
+    for s in sessions.values():
+        if s.state != ACTIVE: continue
+        s.conn.send(EchoRequest())
+        if now() - s.last_echo &gt; ECHO_INTERVAL * ECHO_FAIL_MULT:
+            s.state = DOWN
+            publish("EXPT_NodeDiscon", {node_id: s.node_id, role: s.role,
+                                         reason: "echo_timeout"})
+
+// 3.3.2 能力上报
+on_message("INIT_CapReq", ev):
+    reply = sessions[ev.node_id].call(GetCapabilities())
+    publish("INIT_CapReply", {node_id: ev.node_id, caps: reply})
+
+// 3.3.3 拓扑探索
+on_message("INIT_LldpSend", ev):
+    tlv = encode_lldp_tlv(node_id=ev.node_id, port_id=ev.port_id)
+    sessions[ev.node_id].call(EmitLldp(port_id=ev.port_id, tlv_payload=tlv))
+
+on_async(AsyncEvent LLDP_RECEIVED as e):          // 收报端上报
+    publish("INIT_LldpRecv", {node_id: e.node_id, port_id: e.port_id,
+                             peer_node_id: e.peer_node_id, peer_port_id: e.peer_port_id})
+
+// 3.3.4 交换机规则下发：CRT_SwitchCfg（安装）/ DSTR_SwitchDel（删除），每节点每类别一条消息，
+// OpenINC 按收到次序逐条执行，不重排、不解析业务语义；结果以 CRT_SwitchCfged / DSTR_SwitchDeled 回流
+on_message("CRT_SwitchCfg", msg):  apply_rules(msg, reply_type="CRT_SwitchCfged")
+on_message("DSTR_SwitchDel", msg): apply_rules(msg, reply_type="DSTR_SwitchDeled")
+apply_rules(msg, reply_type):
+    ack = sessions[msg.node_id].call(ApplyRules(msg.batch))
+    publish(reply_type, {gid: msg.gid, node_id: msg.node_id, category: msg.category,
+                         ok: ack.ok, error: ack.error})
+
+// 3.3.5 主机配置：CRT_HostCfg（下发）/ DSTR_HostDel（删除），逐主机一条消息；
+// 结果以 CRT_HostCfged / DSTR_HostDeled 回流
+on_message("CRT_HostCfg", msg):  apply_host(msg, reply_type="CRT_HostCfged")
+on_message("DSTR_HostDel", msg): apply_host(msg, reply_type="DSTR_HostDeled")
+apply_host(msg, reply_type):
+    ack = sessions[msg.host_id].call(ApplyHostConfig(msg.config))
+    publish(reply_type, {gid: msg.gid, rank_id: msg.config.rank_id, ok: ack.ok})
+
+// 3.3.6 节点配置读取
+on_message("AUDIT_Request", ev):
+    chunks = []
+    for reply in sessions[ev.node_id].call_stream(ReadState(ev.filter)):
+        chunks.append(reply)
+    publish("AUDIT_Reply", {node_id: ev.node_id, objects: merge(chunks)})
+</code></pre>
+<h3 id="72-消息发布与订阅">7.2 消息发布与订阅<a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85" class="anchor" aria-label="本节链接"></a></h3>
+<p>状态事件子系统的消息总线采用发布订阅系统，本文档用 Redis Pub/Sub 举例，与 <a href="#73-%E6%8C%81%E4%B9%85%E7%8A%B6%E6%80%81%E5%AD%98%E5%82%A8redis-%E4%B8%8E-inc_db">7.3 节</a>的状态存储共用同一个 Redis 实例。</p>
+<h4 id="721-通道与消息约定">7.2.1 通道与消息约定<a href="#721-%E9%80%9A%E9%81%93%E4%B8%8E%E6%B6%88%E6%81%AF%E7%BA%A6%E5%AE%9A" class="anchor" aria-label="本节链接"></a></h4>
+<ul>
+<li>每种消息类型一个通道，通道名 = <code>inc:</code> + 消息类型小写，如 <code>inc:init_nodejoin</code>、<code>inc:crt_groupcfg</code>；按前缀订阅（<code>PSUBSCRIBE inc:crt_*</code>）即可收齐一个工作流程的全部消息；</li>
+<li>消息为 JSON 或 Protobuf 编码的信封，<strong>MUST</strong> 含 <code>type</code>（消息类型）、<code>msg_id</code>（单调递增）、<code>ts_ns</code>、<code>source</code>（发布方子系统）四个公共字段，加 <code>ctx</code>（消息上下文，内容随类型而定，见 <a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95">7.2.2 节</a>）；</li>
+<li>Redis Pub/Sub 是 at-most-once：订阅者掉线期间的消息会丢失。因此消息 <strong>MUST NOT</strong> 承载不可重建的信息 —— 所有关键状态都在状态事件子系统里，订阅者重连后读取状态补齐即可（处于 <code>PENDING</code> 的 <code>GroupRequest</code> 由网络管理子系统重发 <code>CRT_GroupJoinN</code> / <code>DSTR_GroupN</code>）。</li>
+</ul>
+<p>若实现方需要不丢投递，<strong>SHOULD</strong> 改用 Redis Streams（<code>XADD</code> / <code>XREADGROUP</code>），代价是需要消费确认与裁剪策略。</p>
+<h4 id="722-消息类型目录">7.2.2 消息类型目录<a href="#722-%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B%E7%9B%AE%E5%BD%95" class="anchor" aria-label="本节链接"></a></h4>
+<p>消息类型由工作流程前缀和语义名组成，见 <a href="#22-incmanager-%E7%9A%84%E5%AD%90%E7%B3%BB%E7%BB%9F">2.2 节</a>定义二。下表给出各类型的发布方、订阅方及含义。</p>
+<h5 id="init系统初始化24-节图3">INIT　系统初始化（2.4 节、图3）<a href="#init%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%9624-%E8%8A%82%E5%9B%BE3" class="anchor" aria-label="本节链接"></a></h5>
+<p><strong>消息流向与含义</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>发布方 → 订阅方</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INIT_NodeJoin</code></td>
+<td>OpenINC → 网络管理</td>
+<td>节点已建连</td>
+</tr>
+<tr>
+<td><code>INIT_CapReq</code></td>
+<td>网络管理 → OpenINC</td>
+<td>请求能力上报</td>
+</tr>
+<tr>
+<td><code>INIT_CapReply</code></td>
+<td>OpenINC → 网络管理</td>
+<td>能力已上报</td>
+</tr>
+<tr>
+<td><code>INIT_LldpSend</code></td>
+<td>网络管理 → OpenINC</td>
+<td>请求发出 LLDP</td>
+</tr>
+<tr>
+<td><code>INIT_LldpRecv</code></td>
+<td>OpenINC → 网络管理</td>
+<td>收到 LLDP</td>
+</tr>
+<tr>
+<td><code>INIT_TopoChanged</code></td>
+<td>网络管理 → 用户策略</td>
+<td>物理状态已收敛</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与关联条款</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>上下文</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INIT_NodeJoin</code></td>
+<td><code>node_id</code>, role, <code>negotiated_version</code>, <code>node_uuid</code></td>
+<td><a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1</a></td>
+</tr>
+<tr>
+<td><code>INIT_CapReq</code></td>
+<td><code>node_id</code></td>
+<td><a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a></td>
+</tr>
+<tr>
+<td><code>INIT_CapReply</code></td>
+<td><code>node_id</code>, 完整 <code>CapabilityReply</code></td>
+<td><a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a></td>
+</tr>
+<tr>
+<td><code>INIT_LldpSend</code></td>
+<td><code>node_id</code>, <code>port_id</code></td>
+<td><a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3</a></td>
+</tr>
+<tr>
+<td><code>INIT_LldpRecv</code></td>
+<td><code>node_id</code>, <code>port_id</code>, <code>peer_node_id</code>, <code>peer_port_id</code></td>
+<td><a href="#333-%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2">3.3.3</a></td>
+</tr>
+<tr>
+<td><code>INIT_TopoChanged</code></td>
+<td>节点数、链路数</td>
+<td><a href="#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">2.4</a>、<a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="crt通信组创建25-节图4">CRT　通信组创建（2.5 节、图4）<a href="#crt%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA25-%E8%8A%82%E5%9B%BE4" class="anchor" aria-label="本节链接"></a></h5>
+<p><strong>消息流向与含义</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>发布方 → 订阅方</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CRT_GidReq</code></td>
+<td>OpenINC → 网络管理</td>
+<td>建组请求</td>
+</tr>
+<tr>
+<td><code>CRT_GidReply</code></td>
+<td>网络管理 → OpenINC</td>
+<td>建组应答</td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoin</code></td>
+<td>OpenINC → 网络管理</td>
+<td>入组请求</td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoinN</code></td>
+<td>网络管理 → 用户策略</td>
+<td>请求放置</td>
+</tr>
+<tr>
+<td><code>CRT_GroupCfg</code></td>
+<td>用户策略 → 网络管理</td>
+<td>放置事务已提交</td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfg</code></td>
+<td>网络管理 → OpenINC</td>
+<td>交换机配置下发</td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfged</code></td>
+<td>OpenINC → 网络管理</td>
+<td>交换机配置结果</td>
+</tr>
+<tr>
+<td><code>CRT_HostCfg</code></td>
+<td>网络管理 → OpenINC</td>
+<td>主机配置下发</td>
+</tr>
+<tr>
+<td><code>CRT_HostCfged</code></td>
+<td>OpenINC → 网络管理</td>
+<td>主机配置结果</td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt1</code></td>
+<td>网络管理 → 用户策略</td>
+<td>建组完成</td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt2</code></td>
+<td>网络管理 → OpenINC</td>
+<td>入组应答</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与关联条款</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>上下文</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CRT_GidReq</code></td>
+<td><code>rpc_ctx</code>, 建组参数</td>
+<td><a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5</a></td>
+</tr>
+<tr>
+<td><code>CRT_GidReply</code></td>
+<td><code>rpc_ctx</code>, gid 或失败原因</td>
+<td><a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5</a></td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoin</code></td>
+<td><code>rpc_ctx</code>, gid, <code>rank_id</code>, 端点信息</td>
+<td><a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5</a></td>
+</tr>
+<tr>
+<td><code>CRT_GroupJoinN</code></td>
+<td><code>req_id</code>, gid, 建组参数, 全体成员的 <code>&lt;rank, node_id, 端点&gt;</code></td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a></td>
+</tr>
+<tr>
+<td><code>CRT_GroupCfg</code></td>
+<td><code>req_id</code>, gid, <code>txn_id</code>；失败时 <code>reason_code</code></td>
+<td><a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a></td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfg</code></td>
+<td>gid, <code>node_id</code>, category,<code>RuleBatch</code></td>
+<td><a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a></td>
+</tr>
+<tr>
+<td><code>CRT_SwitchCfged</code></td>
+<td>gid, <code>node_id</code>, category, ok, 错误码</td>
+<td><a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a></td>
+</tr>
+<tr>
+<td><code>CRT_HostCfg</code></td>
+<td>gid, <code>host_id</code>,<code>HostConfig</code></td>
+<td><a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a></td>
+</tr>
+<tr>
+<td><code>CRT_HostCfged</code></td>
+<td>gid, <code>rank_id</code>, ok, reason</td>
+<td><a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a></td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt1</code></td>
+<td><code>req_id</code>, gid,<code>DONE</code> / <code>FAILED</code>, <code>reason_code</code></td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a></td>
+</tr>
+<tr>
+<td><code>CRT_GroupBuilt2</code></td>
+<td><code>rpc_ctx</code> 列表, ok 或失败原因</td>
+<td><a href="#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">2.5</a></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="dstr通信组销毁26-节图5">DSTR　通信组销毁（2.6 节、图5）<a href="#dstr%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%8126-%E8%8A%82%E5%9B%BE5" class="anchor" aria-label="本节链接"></a></h5>
+<p><strong>消息流向与含义</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>发布方 → 订阅方</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DSTR_GroupLeave</code></td>
+<td>OpenINC → 网络管理</td>
+<td>离组请求</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupN</code></td>
+<td>网络管理 → 用户策略</td>
+<td>请求回收</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDel</code></td>
+<td>用户策略 → 网络管理</td>
+<td>回收事务已提交</td>
+</tr>
+<tr>
+<td><code>DSTR_HostDel</code></td>
+<td>网络管理 → OpenINC</td>
+<td>主机配置删除</td>
+</tr>
+<tr>
+<td><code>DSTR_HostDeled</code></td>
+<td>OpenINC → 网络管理</td>
+<td>主机配置删除结果</td>
+</tr>
+<tr>
+<td><code>DSTR_SwitchDel</code></td>
+<td>网络管理 → OpenINC</td>
+<td>交换机配置删除</td>
+</tr>
+<tr>
+<td><code>DSTR_SwitchDeled</code></td>
+<td>OpenINC → 网络管理</td>
+<td>交换机配置删除结果</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDeled1</code></td>
+<td>网络管理 → 用户策略</td>
+<td>销毁完成</td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDeled2</code></td>
+<td>网络管理 → OpenINC</td>
+<td>离组应答</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与关联条款</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>上下文</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DSTR_GroupLeave</code></td>
+<td><code>rpc_ctx</code>, gid, <code>rank_id</code></td>
+<td><a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6</a></td>
+</tr>
+<tr>
+<td><code>DSTR_GroupN</code></td>
+<td><code>req_id</code>, gid, 退出的 rank 列表, 是否整组销毁</td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a></td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDel</code></td>
+<td><code>req_id</code>, gid, <code>txn_id</code></td>
+<td><a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a></td>
+</tr>
+<tr>
+<td><code>DSTR_HostDel</code></td>
+<td>gid, <code>host_id</code>,<code>HostConfig</code>（<code>is_delete</code> 置位）</td>
+<td><a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a></td>
+</tr>
+<tr>
+<td><code>DSTR_HostDeled</code></td>
+<td>gid, <code>rank_id</code>, ok</td>
+<td><a href="#335-%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE">3.3.5</a></td>
+</tr>
+<tr>
+<td><code>DSTR_SwitchDel</code></td>
+<td>gid, <code>node_id</code>, category,<code>RuleBatch</code>（<code>is_delete</code> 置位）</td>
+<td><a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a></td>
+</tr>
+<tr>
+<td><code>DSTR_SwitchDeled</code></td>
+<td>gid, <code>node_id</code>, category, ok, 错误码</td>
+<td><a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4</a></td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDeled1</code></td>
+<td><code>req_id</code>, gid,<code>DONE</code> / <code>FAILED</code>, <code>reason_code</code></td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a></td>
+</tr>
+<tr>
+<td><code>DSTR_GroupDeled2</code></td>
+<td><code>rpc_ctx</code> 列表, ok</td>
+<td><a href="#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">2.6</a></td>
+</tr>
+</tbody>
+</table>
+</div><h5 id="expt运行时异常事件62-节">EXPT　运行时异常事件（6.2 节）<a href="#expt%E8%BF%90%E8%A1%8C%E6%97%B6%E5%BC%82%E5%B8%B8%E4%BA%8B%E4%BB%B662-%E8%8A%82" class="anchor" aria-label="本节链接"></a></h5>
+<p><strong>消息流向与含义</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>发布方 → 订阅方</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EXPT_NodeDiscon</code></td>
+<td>OpenINC → 网络管理</td>
+<td>节点失联</td>
+</tr>
+<tr>
+<td><code>EXPT_PortStatus</code></td>
+<td>OpenINC → 网络管理</td>
+<td>端口状态变化</td>
+</tr>
+<tr>
+<td><code>EXPT_NodeAsync</code></td>
+<td>OpenINC → 网络管理</td>
+<td>数据面异步事件</td>
+</tr>
+<tr>
+<td><code>EXPT_PhyChange</code></td>
+<td>网络管理 → 用户策略</td>
+<td>物理状态变化</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与关联条款</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>上下文</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EXPT_NodeDiscon</code></td>
+<td><code>node_id</code>, role, reason</td>
+<td><a href="#331-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E5%BB%BA%E8%BF%9E">3.3.1</a></td>
+</tr>
+<tr>
+<td><code>EXPT_PortStatus</code></td>
+<td><code>node_id</code>, <code>port_id</code>, <code>oper_state</code></td>
+<td><a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a></td>
+</tr>
+<tr>
+<td><code>EXPT_NodeAsync</code></td>
+<td><code>node_id</code>, 类型, detail</td>
+<td><a href="#332-%E4%BA%A4%E6%8D%A2%E6%9C%BA--%E4%B8%BB%E6%9C%BA%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5">3.3.2</a>、<a href="#421-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E8%AE%A2%E9%98%85-openinc-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%B6%88%E6%81%AF">4.2.1</a></td>
+</tr>
+<tr>
+<td><code>EXPT_PhyChange</code></td>
+<td>变更的 <code>node_id</code> / <code>port_id</code> / <code>link_id</code> 列表, 变更类型</td>
+<td><a href="#424-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F%E4%B8%BB%E5%8A%A8%E9%80%9A%E7%9F%A5">4.2.4</a>、<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2</a></td>
+</tr>
+</tbody>
+</table>
+</div><p>故障后的重建复用 <code>CRT_GroupCfg</code> 起的建组序列（用户策略子系统写入新的放置事务后发 <code>CRT_GroupCfg</code>，至 <code>CRT_GroupBuilt1</code> 止）；降级复用 <code>DSTR_GroupDel</code> 起的销毁序列（<a href="#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">6.2 节</a>）。</p>
+<h5 id="audit一致性检查61-节">AUDIT　一致性检查（6.1 节）<a href="#audit%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A561-%E8%8A%82" class="anchor" aria-label="本节链接"></a></h5>
+<p><strong>消息流向与含义</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>发布方 → 订阅方</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AUDIT_Request</code></td>
+<td>网络管理 → OpenINC</td>
+<td>读取节点配置</td>
+</tr>
+<tr>
+<td><code>AUDIT_Reply</code></td>
+<td>OpenINC → 网络管理</td>
+<td>节点配置读取结果</td>
+</tr>
+<tr>
+<td><code>AUDIT_Alert</code></td>
+<td>网络管理 → 用户策略</td>
+<td>一致性告警</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>消息上下文与关联条款</strong></p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>上下文</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AUDIT_Request</code></td>
+<td><code>node_id</code>, 对象类型过滤</td>
+<td><a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6</a></td>
+</tr>
+<tr>
+<td><code>AUDIT_Reply</code></td>
+<td><code>node_id</code>, 对象列表（可分片，带 <code>seq</code> 与 <code>MORE</code> 标志）</td>
+<td><a href="#336-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE%E8%AF%BB%E5%8F%96">3.3.6</a></td>
+</tr>
+<tr>
+<td><code>AUDIT_Alert</code></td>
+<td>告警类型, gid, <code>node_id</code>, 对象类型, 期望值, 实际值</td>
+<td><a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1</a></td>
+</tr>
+</tbody>
+</table>
+</div><p><code>CRT_SwitchCfg</code> / <code>DSTR_SwitchDel</code> 每节点每类别发一条，类别之间的先后由发布次序表达（<a href="#334-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%A7%84%E5%88%99%E4%B8%8B%E5%8F%91">3.3.4 节</a>表）。OpenINC 子系统只按收到次序执行，不解析载荷语义、不重排。</p>
+<h4 id="723-消息与状态的分工">7.2.3 消息与状态的分工<a href="#723-%E6%B6%88%E6%81%AF%E4%B8%8E%E7%8A%B6%E6%80%81%E7%9A%84%E5%88%86%E5%B7%A5" class="anchor" aria-label="本节链接"></a></h4>
+<p>消息只承载"有什么变了、请做什么"以及定位变更的键（<code>req_id</code>、<code>gid</code>、<code>txn_id</code>、<code>node_id</code>），不承载状态本身 —— 接收方收到后经 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>的读接口取一致快照，算完再经事务写回。这样即使消息丢失，下一次消息或下一轮巡检仍能收敛；也保证任何订阅者看到的都是提交后的状态。</p>
+<h3 id="73-持久状态存储redis-与-inc_db">7.3 持久状态存储：Redis 与 INC_DB<a href="#73-%E6%8C%81%E4%B9%85%E7%8A%B6%E6%80%81%E5%AD%98%E5%82%A8redis-%E4%B8%8E-inc_db" class="anchor" aria-label="本节链接"></a></h3>
+<p>状态事件子系统的存储同时有两个要求：持久化写入（事务、引用完整性、重启恢复）与消息总线（<a href="#72-%E6%B6%88%E6%81%AF%E5%8F%91%E5%B8%83%E4%B8%8E%E8%AE%A2%E9%98%85">7.2 节</a>）。</p>
+<p>三个候选存储基座的对比：PostgreSQL 功能最完善，但开销较大；Redis / SQLite 开销小，但需要自行补齐缺失的特性。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>比较项</th>
+<th>Redis</th>
+<th>SQLite</th>
+<th>PostgreSQL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>事务</td>
+<td>弱，只保证命令连续执行，无回滚</td>
+<td>完整 ACID</td>
+<td>完整 ACID</td>
+</tr>
+<tr>
+<td>引用完整性</td>
+<td>无</td>
+<td>外键约束</td>
+<td>外键约束 + 更强的约束表达</td>
+</tr>
+<tr>
+<td>复杂查询</td>
+<td>无</td>
+<td>SQL</td>
+<td>SQL，含递归查询与物化视图</td>
+</tr>
+<tr>
+<td>变更订阅</td>
+<td>原生（Pub/Sub、keyspace 通知）</td>
+<td>无，需应用层实现</td>
+<td><code>LISTEN</code> / <code>NOTIFY</code>，随事务提交投递</td>
+</tr>
+<tr>
+<td>部署形态</td>
+<td>独立服务</td>
+<td>嵌入式，单文件</td>
+<td>独立服务</td>
+</tr>
+<tr>
+<td>崩溃持久性</td>
+<td>RDB / AOF，非严格</td>
+<td>WAL，严格</td>
+<td>WAL，严格</td>
+</tr>
+<tr>
+<td>适合角色</td>
+<td>事件通道、只读缓存</td>
+<td>单进程下的权威存储</td>
+<td>多进程下的权威存储</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>本册建议使用 Redis，理由</strong>：</p>
+<ol>
+<li>状态与消息总线落在同一个进程里，状态事件子系统只依赖一个外部组件；</li>
+<li>与<a href="03-switch-control.html">《控制平面（交换机）》</a>采用的 SONiC 数据库栈（<code>CONFIG_DB</code> / <code>APPL_DB</code> / <code>STATE_DB</code> 皆为 Redis）同一技术路线，实现与运维经验可复用；</li>
+<li>开销小、部署形态简单；</li>
+<li>缺失的事务语义（回滚、引用完整性）由状态事件子系统在提交脚本中补齐（<a href="#732-%E4%BA%8B%E5%8A%A1%E5%BC%95%E7%94%A8%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E5%8F%98%E6%9B%B4%E9%9B%86">7.3.2 节</a>）。</li>
+</ol>
+<p>其余两种基座（SQLite + 自研订阅；PostgreSQL 的 <code>LISTEN</code> / <code>NOTIFY</code>）仍为可选实现。</p>
+<h4 id="731-inc_db-逻辑库与键命名">7.3.1 INC_DB 逻辑库与键命名<a href="#731-inc_db-%E9%80%BB%E8%BE%91%E5%BA%93%E4%B8%8E%E9%94%AE%E5%91%BD%E5%90%8D" class="anchor" aria-label="本节链接"></a></h4>
+<p>在 Redis 中创建名为 <code>INC_DB</code> 的逻辑库（沿用 SONiC 的 <code>database_config.json</code> 约定：名称 <code>INC_DB</code>，分隔符 <code>|</code>，库编号由实现方分配、不与 SONiC 既有库冲突）。每个状态对象一个 Redis Hash，键 = 表名 <code>|</code> 主键各字段，Hash 字段名与 <a href="#232-%E7%89%A9%E7%90%86%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.2</a>–<a href="#234-%E8%A7%86%E5%9B%BE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.4 节</a>的数据结构逐项对应：</p>
+<pre><code class="language-text"># 物理状态（PHY）
+PHYSICAL_NODE|&lt;node_id&gt;                  type, uuid, sram_total_bytes, supported_modes, ..., oper_state
+NODE_PORT|&lt;node_id&gt;|&lt;port_id&gt;            mac, ip, speed_bps, oper_state
+LINK|&lt;link_id&gt;                           endpoint_a, endpoint_b, bandwidth_bps, state, last_seen_ts
+
+# 配置状态（CFG）
+GROUP_REQUEST|&lt;req_id&gt;                   gid, type, state, rank_id, join_params, rpc_ctx,
+                                         joined_count, expected_count, reason_code
+INC_TREE|&lt;gid&gt;                           policy_id, mode, primitive, data_type, reduce_op,
+                                         tenant_id, job_id, member_count, state
+TREE_NODE|&lt;gid&gt;|&lt;tree_node_id&gt;           node_id, is_root
+ENDPOINT|&lt;gid&gt;|&lt;tree_node_id&gt;|&lt;ep_id&gt;    node_id, port_id, qp, psn_init, send_state, recv_state, rank_id
+TREE_EDGE|&lt;gid&gt;|&lt;edge_id&gt;                ep_a, ep_b
+LOOKUP_RULE|&lt;gid&gt;|&lt;node_id&gt;|&lt;rule_id&gt;    match_tuple, match_opcode, invocation, class,
+                                         ctx, ep, fanin, outs
+SRAM_RANGE|&lt;gid&gt;|&lt;node_id&gt;               rb_id, offset_bytes, length_bytes, layout, oversubscribed
+HOST_RULE|&lt;gid&gt;|&lt;rank_id&gt;                 host_id, local_qp, psn_init, peer_switch_ep, window_w, array_n
+
+# 视图状态（VIEW）
+NODE_RULE_VIEW|&lt;node_id&gt;                 rules, rule_count, capacity_used_ratio
+NODE_SRAM_VIEW|&lt;node_id&gt;                 allocated_ranges, free_ranges, free_bytes,
+                                         largest_free_block, oversubscribed_bytes
+LINK_LOAD_VIEW|&lt;link_id&gt;                 tree_edges, reserved_bps, available_bps, path_width
+
+# 事务变更集（TXN）
+TXN|&lt;txn_id&gt;                             writer, ts_ns, mutations
+                                         （JSON 列表：op、键、提交前镜像、提交后镜像）
+TXN_SEQ                                  单调递增计数器（INCR），提交时取号
+INC_DB_META|schema                       schema_version, separator, db_id
+
+# 消息总线（与 7.2.1 节同一实例）
+inc:&lt;消息类型小写&gt;                        Pub/Sub 通道，如 inc:init_nodejoin、inc:crt_groupcfg
+</code></pre>
+<p>列表型字段（<code>ports[]</code>、<code>tree_nodes[]</code>、<code>rules[]</code>、<code>layout[]</code> 等）以 JSON 数组存于 Hash 字段中；引用型字段存被引用对象的键。</p>
+<h4 id="732-事务引用完整性与变更集">7.3.2 事务、引用完整性与变更集<a href="#732-%E4%BA%8B%E5%8A%A1%E5%BC%95%E7%94%A8%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E5%8F%98%E6%9B%B4%E9%9B%86" class="anchor" aria-label="本节链接"></a></h4>
+<p>Redis 的 <code>MULTI</code> / <code>EXEC</code> 只保证命令连续执行、没有回滚，因此 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>的事务语义由状态事件子系统以 Lua 脚本（<code>EVAL</code>）在 Redis 服务端原子实现：</p>
+<ol>
+<li><code>BeginTxn</code>：在状态事件子系统进程内开一个暂存区；<code>Write</code> 只累积 <code>ObjectMutation</code>，不触达 Redis；</li>
+<li><code>CommitTxn</code>：把整批 mutation 与写入方身份交给提交脚本。脚本依次做 —— 写权限检查（<a href="#231-%E4%B8%89%E7%B1%BB%E7%8A%B6%E6%80%81%E6%A6%82%E8%A7%88">2.3.1 节</a>）→ 引用完整性检查（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>五条约束，逐条对照库内当前数据）→ 任一失败即返回冲突原因、不改库 → 全部通过则 <code>INCR TXN_SEQ</code> 取 <code>txn_id</code>，写入各对象的 Hash，重算受影响的视图对象（<code>NODE_RULE_VIEW</code> / <code>NODE_SRAM_VIEW</code> / <code>LINK_LOAD_VIEW</code>）一并写入，并把 mutation 列表连同提交前镜像写入 <code>TXN|&lt;txn_id&gt;</code>；</li>
+<li><code>AbortTxn</code>：丢弃暂存区。</li>
+</ol>
+<p>脚本原子执行，两个并发提交在 Redis 内串行化，后者看到前者的结果 —— 这就是 <a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>"提交是唯一定序点"的实现。变更集按 <code>TXN_RETAIN</code> 到期后由状态事件子系统清理。</p>
+<h4 id="733-持久化与重启恢复">7.3.3 持久化与重启恢复<a href="#733-%E6%8C%81%E4%B9%85%E5%8C%96%E4%B8%8E%E9%87%8D%E5%90%AF%E6%81%A2%E5%A4%8D" class="anchor" aria-label="本节链接"></a></h4>
+<ul>
+<li>开启 AOF（<code>appendfsync everysec</code>）并定期 RDB 快照；视图状态可重算，<strong>MAY</strong> 不落盘（加载后由状态事件子系统重算）；</li>
+<li>IncManager 重启：状态事件子系统加载 <code>INC_DB</code> → 网络管理子系统读取物理状态与配置状态、对 <code>PENDING</code> / <code>RESOLVED</code> 的 <code>GroupRequest</code> 恢复编排（<a href="#41-%E5%AD%90%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81">4.1 节</a>）→ 对每个重连节点通过 <code>AUDIT_Request</code> 发起一次配置读取并做一致性检查（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1 节</a>）。</li>
+</ul>
+<p>状态读写与消息的对应关系（对应第 <a href="#4-%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%AD%90%E7%B3%BB%E7%BB%9F">4</a>、<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">5</a>、<a href="#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7">6</a> 节）：</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>接口</th>
+<th>随后发布的消息</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用户策略读三类状态</td>
+<td><code>ReadPhysical</code> / <code>ReadConfig</code> / <code>ReadView</code>（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5</a>）</td>
+<td>无</td>
+</tr>
+<tr>
+<td>用户策略写配置状态</td>
+<td><code>BeginTxn</code> / <code>Write</code> / <code>CommitTxn</code>（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5</a>）</td>
+<td>由用户策略子系统发 <code>CRT_GroupCfg</code> / <code>DSTR_GroupDel</code></td>
+</tr>
+<tr>
+<td>网管写物理状态</td>
+<td>同上</td>
+<td>由网络管理子系统发 <code>INIT_TopoChanged</code>（初始化）或 <code>EXPT_PhyChange</code>（运行期）</td>
+</tr>
+<tr>
+<td>网管写配置状态（请求状态机）</td>
+<td>同上</td>
+<td>到达终态时发 <code>CRT_GroupBuilt1</code> / <code>DSTR_GroupDeled1</code></td>
+</tr>
+<tr>
+<td>网管读变更集后</td>
+<td><code>ReadTxn</code>（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5</a>）</td>
+<td>逐节点逐类别发 <code>CRT_SwitchCfg</code> / <code>CRT_HostCfg</code> / <code>DSTR_HostDel</code> / <code>DSTR_SwitchDel</code></td>
+</tr>
+<tr>
+<td>一致性巡检发现物理偏差</td>
+<td>写物理状态（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1</a>）</td>
+<td><code>EXPT_PhyChange</code></td>
+</tr>
+<tr>
+<td>一致性巡检发现配置偏差</td>
+<td>不写状态（<a href="#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">6.1</a>）</td>
+<td><code>AUDIT_Alert</code></td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="8-安全与多租户隔离">8 安全与多租户隔离<a href="#8-%E5%AE%89%E5%85%A8%E4%B8%8E%E5%A4%9A%E7%A7%9F%E6%88%B7%E9%9A%94%E7%A6%BB" class="anchor" aria-label="本节链接"></a></h2>
+<ul>
+<li>信道安全：两类连接 <strong>MUST</strong> 使用 TLS 1.3；节点 <strong>MUST</strong> 以证书或预共享密钥向 IncManager 认证，未认证连接 <strong>MUST</strong> 在 <code>Hello</code> 阶段拒绝。</li>
+<li>租户隔离：每个 <code>IncTree</code> 携带 <code>tenant_id</code> / <code>job_id</code>。不同租户的组 <strong>MUST NOT</strong> 共享上下文与 SRAM 区间；时间复用的超订仅允许在同一租户内（<a href="#233-%E9%85%8D%E7%BD%AE%E7%8A%B6%E6%80%81%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84">2.3.3 节</a>约束 3）。</li>
+<li>配额：每租户可配置最大并发组数、最大 SRAM 总占用、最大树深；超限时 <code>Eligible</code> 失败。</li>
+<li>建组鉴权：<code>CommunicatorCreate</code> / <code>CommunicatorJoin</code> <strong>MUST</strong> 校验请求方 <code>tenant_id</code>（CommLib 在消息内加入此标识符）与其认证身份一致。</li>
+</ul>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="9-参数与默认值">9 参数与默认值<a href="#9-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>缺省</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AGENT_PORT</code></td>
+<td>6675</td>
+<td>IncAgent 连接</td>
+</tr>
+<tr>
+<td><code>COMMLIB_PORT</code></td>
+<td>6676</td>
+<td>CommLib 连接</td>
+</tr>
+<tr>
+<td><code>ECHO_INTERVAL</code></td>
+<td>1 s</td>
+<td>保活周期</td>
+</tr>
+<tr>
+<td><code>ECHO_FAIL_MULT</code></td>
+<td>3</td>
+<td>超过此倍数判失联</td>
+</tr>
+<tr>
+<td><code>LLDP_INTERVAL</code></td>
+<td>5 s</td>
+<td>拓扑重探周期</td>
+</tr>
+<tr>
+<td><code>LLDP_FAIL_MAX</code></td>
+<td>3</td>
+<td>连续未刷新判链路 DOWN</td>
+</tr>
+<tr>
+<td><code>GROUP_JOIN_TIMEOUT</code></td>
+<td>30 s</td>
+<td>收齐全部 rank 的 Join 的超时</td>
+</tr>
+<tr>
+<td><code>GROUP_LEAVE_TIMEOUT</code></td>
+<td>30 s</td>
+<td>收齐全部 rank 的 Leave 的超时</td>
+</tr>
+<tr>
+<td><code>CONFIG_AUDIT_INTERVAL</code></td>
+<td>60 s</td>
+<td>一致性巡检周期</td>
+</tr>
+<tr>
+<td><code>RULE_APPLY_TIMEOUT</code></td>
+<td>5 s</td>
+<td>单节点规则下发超时</td>
+</tr>
+<tr>
+<td><code>POLICY_RECOMPUTE_INTERVAL</code></td>
+<td>300 s</td>
+<td>策略子系统周期性重算周期（<a href="#5-%E7%94%A8%E6%88%B7%E7%AD%96%E7%95%A5%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%8F%82%E8%80%83%E8%AE%BE%E8%AE%A1">第 5 节</a>，<strong>MAY</strong> 关闭）</td>
+</tr>
+<tr>
+<td><code>TXN_RETAIN</code></td>
+<td>1 h</td>
+<td>事务变更集的最短保留期（<a href="#235-%E7%8A%B6%E6%80%81%E8%AF%BB%E5%86%99%E6%8E%A5%E5%8F%A3">2.3.5 节</a>）</td>
+</tr>
+</tbody>
+</table>
+</div><p>资源块尺寸推荐（与<a href="01-data-plane.html">《概况和数据平面》</a>一致）：Mode-II 覆盖端到端路径 BDP；Mode-III 非可复现取单跳 BDP；Mode-I 与 Mode-III 可复现按扇入倍数放大；超最小粒度时按对齐上调。</p>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="10-与其他两份规范的接口">10 与其他两份规范的接口<a href="#10-%E4%B8%8E%E5%85%B6%E4%BB%96%E4%B8%A4%E4%BB%BD%E8%A7%84%E8%8C%83%E7%9A%84%E6%8E%A5%E5%8F%A3" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>对端规范</th>
+<th>接口面</th>
+<th>本册的角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-data-plane.html">《概况和数据平面》</a></td>
+<td>查询表 / 上下文 / 资源块 / 端点 / 管道的语义，端侧窗口参数</td>
+<td>本册规定这些对象的集群级分配与下发，以及端侧参数的计算与配置</td>
+</tr>
+<tr>
+<td><a href="03-switch-control.html">《控制平面（交换机）》</a></td>
+<td>单台交换机上的配置对象模型</td>
+<td>本册的 <code>RuleBatch</code> 由 IncAgent 翻译为该册的表写入</td>
+</tr>
+</tbody>
+</table>
+</div><p><strong>配置链路</strong>：</p>
+<pre><code class="language-text">CommLib ─ Create/Join ─► IncManager ─ RuleBatch ─► IncAgent ─ INC_* 表 ─► IncOrch ─► ASIC
+         本册 2.5/7.1          本册 3.3.4/7.1        《控制平面-交换机》
+              │
+              └─ HostConfig ─► CommLib（端侧 QP、初始 PSN、窗口）  本册 3.3.5
+</code></pre>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回目录</a></p>
+<h2 id="11-参考文献">11 参考文献<a href="#11-%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE" class="anchor" aria-label="本节链接"></a></h2>
+<ol>
+<li>EPIC: Abstraction and Polymorphism of In-Network Collectives on Ethernet（ACM SIGCOMM'26）。</li>
+<li>OpenFlow Switch Specification v1.5.1。</li>
+<li>NOX / POX、Floodlight、OpenDaylight 控制器。</li>
+<li>RFC 8345, A YANG Data Model for Network Topologies，拓扑状态建模的标准化参照。</li>
+<li>IEEE 802.1AB (LLDP)，拓扑探索报文格式。</li>
+<li>SONiC / SAI，配置意图与运行状态分离的工程参照。</li>
+</ol>
+<p><a href="#%E7%9B%AE%E5%BD%95">返回本册目录</a>　<a href="index.html">三册总览</a>　<a href="03-switch-control.html">下一册　控制平面（交换机）</a></p>
+<p>Copyright © 2026 ETH+ Consortium. All rights reserved.</p>
+</article><footer><a href="01-data-plane.html">← 第 1 册　概况和数据平面</a><a href="03-switch-control.html">第 3 册　控制平面（交换机） →</a><a href="#top">返回顶部 ↑</a></footer></main></div>
+<dialog aria-label="全文检索"><form method="dialog"><input type="search" placeholder="搜索三册规范，例如 IncManager" aria-label="搜索关键词" autocomplete="off"><button>关闭</button></form><section aria-live="polite"></section></dialog>
+</body></html>

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技术总览 · ETH+ 在网计算规范 v1.2</title>
+<link rel="stylesheet" href="reader.css"><script defer src="index-data.js"></script><script defer src="reader.js"></script></head>
+<body id="top"><header><div class="bar">
+<button id="menu" aria-controls="side" aria-expanded="false">目录</button>
+<a class="logo" href="index.html"><img src="assets/eth-plus.png" alt="高通量以太网联盟 ETH+ Consortium" width="205" height="41"></a>
+<span class="version">INC　v1.2</span>
+<button id="find" aria-label="搜索全部三册"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="M13 13L18 18"/></svg>搜索<span>全部三册</span><kbd>/</kbd></button>
+<button id="print">打印本页</button><a class="git" href="https://github.com/ETH-PLUS/ETH-PLUS-INC">GitHub ↗</a></div></header>
+<div class="grid"><aside id="side"><nav aria-label="切换分册"><a href="index.html" aria-current="page"><span>⌂</span>技术总览</a><a href="01-data-plane.html"><span>01</span>概况和数据平面</a><a href="02-cluster-control.html"><span>02</span>控制平面（集群）</a><a href="03-switch-control.html"><span>03</span>控制平面（交换机）</a></nav><b>本页目录</b><nav class="toc" aria-label="章节"><a class="h2" href="#从这里开始">从这里开始</a><a class="h2" href="#设计要点">设计要点</a><a class="h2" href="#系统组成">系统组成</a><a class="h2" href="#三种交换机实现模式">三种交换机实现模式</a><a class="h2" href="#通信组的生命周期">通信组的生命周期</a><a class="h2" href="#常用参数">常用参数</a><a class="h2" href="#阅读约定">阅读约定</a><a class="h2" href="#版本目录结构">版本目录结构</a><a class="h2" href="#反馈">反馈</a><a class="h2" href="#相关工作">相关工作</a><a class="h2" href="#版权">版权</a></nav></aside>
+<main><div class="eyebrow">ETH+　 /　 INC　 /　 技术总览<a href="https://github.com/ETH-PLUS/ETH-PLUS-INC/blob/main/inc-v1.2/README.md">查看原文 ↗</a></div>
+<article class="overview">
+<h1 id="eth-plus-inc">在网计算技术规范</h1>
+<p class="lead"><strong>高通量以太网（ETH+）协议 · 在网计算（In-Network Collective，INC）技术规范</strong></p>
+<p class="metadata">文档版本 v1.2 · 2026年10月18日 · 高通量以太网联盟（ETH+ Consortium）</p>
+<p class="lede">ETH+ INC 让以太网交换机在转发报文的同时完成集合通信中的规约和复制。以 AllReduce 为例，各主机的数据沿聚合树上行，交换机逐级规约，根节点再把结果沿树复制给全部成员。</p>
+<p>本目录收录规范的三个分册，覆盖数据平面、集群控制平面和交换机控制平面。</p>
+<blockquote>
+<p><strong>English summary.</strong> ETH+ INC specifies in-network collectives (AllReduce, Reduce, Broadcast and derived primitives) over standard RoCEv2 Ethernet. The three volumes cover the data plane, the cluster controller with its OpenINC protocol, and the on-switch agent. The documents are in Chinese.</p>
+</blockquote>
+<h2 id="从这里开始">从这里开始<a href="#%E4%BB%8E%E8%BF%99%E9%87%8C%E5%BC%80%E5%A7%8B" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>分册</th>
+<th>规定什么</th>
+<th>主要读者</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-data-plane.html">第 1 册　概况和数据平面</a></td>
+<td>体系结构、编程接口、报文格式、查询表，三种交换机实现模式的流程、算法和参数</td>
+<td>交换芯片、通信库、网卡开发者</td>
+</tr>
+<tr>
+<td><a href="02-cluster-control.html">第 2 册　控制平面（集群）</a></td>
+<td>控制器 IncManager 的子系统和状态模型，OpenINC 协议，通信组的创建与销毁，放置策略，容错</td>
+<td>控制器、集群调度和运维开发者</td>
+</tr>
+<tr>
+<td><a href="03-switch-control.html">第 3 册　控制平面（交换机）</a></td>
+<td>交换机代理 IncAgent 的三个模块，配置如何经 SONiC 风格的数据库下发到芯片，故障上报和读回</td>
+<td>交换机操作系统、SAI 和驱动开发者</td>
+</tr>
+</tbody>
+</table>
+</div><p>第一次阅读，建议先看第 1 册的<a href="01-data-plane.html#21-%E7%B3%BB%E7%BB%9F%E4%BD%93%E7%B3%BB%E7%BB%93%E6%9E%84">系统体系结构</a>和<a href="01-data-plane.html#22-%E6%9C%8D%E5%8A%A1%E6%A8%A1%E5%9E%8B">服务模型</a>。三册共用这两节定义的聚合树、边、流和端点。</p>
+<h2 id="设计要点">设计要点<a href="#%E8%AE%BE%E8%AE%A1%E8%A6%81%E7%82%B9" class="anchor" aria-label="本节链接"></a></h2>
+<ul>
+<li><strong>数据平面承载于 RoCEv2。</strong> 不引入私有报头。报文所属的通信组由 <code>(SIP, DIP, Dest-QP)</code> 识别，调用参数放在控制分组的 32 位立即数中。主机使用标准 RoCE 网卡和 RDMA Verbs。见<a href="01-data-plane.html#31-%E6%8A%A5%E6%96%87%E6%A0%BC%E5%BC%8F">报文格式</a>。</li>
+<li><strong>一套抽象，三种实现。</strong> 聚合树和端点的抽象不变，交换机可按硬件能力选择连接终结、连接转换或连接增强。见<a href="01-data-plane.html#24-%E6%95%B0%E6%8D%AE%E5%B9%B3%E9%9D%A2%E5%A4%9A%E6%80%81%E6%A8%A1%E5%BC%8F">多态模式</a>。</li>
+<li><strong>控制器集中决策。</strong> IncManager 负责放置、资源分配和配置下发，节点不自主决策。仅控制器失联、数据路径仍正常时，已安装的规则保留，已建立的通信组可继续运行。见<a href="02-cluster-control.html#62-%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E5%92%8C%E8%BD%AC%E7%A7%BB">故障检测和转移</a>。</li>
+<li><strong>意图与执行分离。</strong> 配置意图和设备实际状态分开保存，由周期巡检核对。见<a href="02-cluster-control.html#61-%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%8A%B6%E6%80%81%E4%B8%80%E8%87%B4%E6%80%A7%E6%A3%80%E6%9F%A5">一致性检查</a>。</li>
+</ul>
+<h2 id="系统组成">系统组成<a href="#%E7%B3%BB%E7%BB%9F%E7%BB%84%E6%88%90" class="anchor" aria-label="本节链接"></a></h2>
+<p><a href="assets/figures/inc-1-01.svg" title="打开原图"><img src="assets/figures/inc-1-01.svg" alt="ETH+ INC 体系结构：应用、CommLib、RoCE 网卡、IncEngine、IncAgent 和 IncManager 之间的六类接口" width="640" height="348"></a></p>
+<p>图中 (a)–(f) 六类接口的定义见<a href="01-data-plane.html#%E5%9B%BE-1-%E5%9C%A8%E7%BD%91%E8%AE%A1%E7%AE%97%E4%BD%93%E7%B3%BB%E7%BB%93%E6%9E%84%E5%88%86%E5%B1%82%E6%A8%A1%E5%9E%8B%E7%BB%84%E4%BB%B6%E4%B8%8E%E7%BB%84%E4%BB%B6%E9%97%B4%E6%8E%A5%E5%8F%A3">第 1 册图 1</a>。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>位置</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CommLib</td>
+<td>主机</td>
+<td>提供集合通信接口，切分张量，控制发送窗口，组装结果</td>
+</tr>
+<tr>
+<td>RoCE NIC</td>
+<td>主机</td>
+<td>标准网卡，收发 RoCEv2 报文，生成 ACK 和 NAK</td>
+</tr>
+<tr>
+<td>IncEngine</td>
+<td>交换机数据平面</td>
+<td>解析报文，执行聚合、复制、头部改写和转发</td>
+</tr>
+<tr>
+<td>IncAgent</td>
+<td>交换机控制平面</td>
+<td>接收控制器的配置并安装到芯片，上报能力、端口状态和故障</td>
+</tr>
+<tr>
+<td>IncManager</td>
+<td>集群控制器</td>
+<td>发现拓扑，构建聚合树，分配资源，下发交换机和主机配置</td>
+</tr>
+</tbody>
+</table>
+</div><p>基本原语为 AllReduce、Reduce 和 Broadcast。<a href="01-data-plane.html#8-%E6%B4%BE%E7%94%9F%E5%8E%9F%E8%AF%AD">派生原语</a> Barrier、ReduceScatter 和 AllGather 由它们组合得到。</p>
+<h2 id="三种交换机实现模式">三种交换机实现模式<a href="#%E4%B8%89%E7%A7%8D%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%AE%9E%E7%8E%B0%E6%A8%A1%E5%BC%8F" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>比较项</th>
+<th><a href="01-data-plane.html#5-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%BF%9E%E6%8E%A5%E7%BB%88%E7%BB%93%E6%A8%A1%E5%BC%8Fmode-i">Mode-I　连接终结</a></th>
+<th><a href="01-data-plane.html#6-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%BF%9E%E6%8E%A5%E8%BD%AC%E6%8D%A2%E6%A8%A1%E5%BC%8Fmode-ii">Mode-II　连接转换</a></th>
+<th><a href="01-data-plane.html#7-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E8%BF%9E%E6%8E%A5%E5%A2%9E%E5%BC%BA%E6%A8%A1%E5%BC%8Fmode-iii">Mode-III　连接增强</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>处理粒度</td>
+<td>消息</td>
+<td>报文</td>
+<td>报文</td>
+</tr>
+<tr>
+<td>可靠传输</td>
+<td>交换机终结 RoCE 连接</td>
+<td>端到端，由主机重传</td>
+<td>逐跳确认和重传</td>
+</tr>
+<tr>
+<td>流控范围</td>
+<td>单跳</td>
+<td>端到端</td>
+<td>单跳</td>
+</tr>
+<tr>
+<td>交换机逻辑</td>
+<td>最复杂</td>
+<td>最简单</td>
+<td>居中</td>
+</tr>
+<tr>
+<td>理想载荷估算</td>
+<td>约 <code>(D+1)×2BL</code></td>
+<td><code>4(H−1)BL</code></td>
+<td><code>4BL</code></td>
+</tr>
+<tr>
+<td>丢包容忍</td>
+<td>强</td>
+<td>弱</td>
+<td>强</td>
+</tr>
+</tbody>
+</table>
+</div><p><code>D</code> 为聚合树节点度，<code>H</code> 为树深度，<code>B</code> 为链路单向带宽，<code>L</code> 为一跳时延。表中数值为理想载荷估算，实际容量按窗口、分片与管道数计算。详见<a href="01-data-plane.html#9-%E6%AD%A3%E7%A1%AE%E6%80%A7%E4%B8%8E%E6%A8%A1%E5%BC%8F%E5%88%86%E6%9E%90">正确性与模式分析</a>。</p>
+<p>同一通信组内的所有交换机必须运行同一模式。</p>
+<h2 id="通信组的生命周期">通信组的生命周期<a href="#%E9%80%9A%E4%BF%A1%E7%BB%84%E7%9A%84%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F" class="anchor" aria-label="本节链接"></a></h2>
+<p><a href="assets/figures/inc-0-00.svg" title="打开原图"><img src="assets/figures/inc-0-00.svg" alt="建组时序：CommLib 创建并加入通信组，IncManager 分配资源，依次配置交换机和主机，全部确认后返回成功" width="965" height="690"></a></p>
+<p>应用从控制器取得 GID 后，经自有的带外通道分发给全部成员。每个成员在本地创建 QP，再各自上报端点。控制器收齐全部成员后才分配资源。</p>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>主机与数据平面</th>
+<th>集群控制平面</th>
+<th>交换机控制平面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初始化</td>
+<td><a href="01-data-plane.html#41-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">组件启动</a></td>
+<td><a href="02-cluster-control.html#24-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">能力上报与拓扑发现</a></td>
+<td><a href="03-switch-control.html#231-%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%88%9D%E5%A7%8B%E5%8C%96">本机启动</a>、<a href="03-switch-control.html#232-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96">接入集群</a></td>
+</tr>
+<tr>
+<td>建组</td>
+<td><a href="01-data-plane.html#42-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B8%8E%E9%94%80%E6%AF%81">创建并上报 QP</a></td>
+<td><a href="02-cluster-control.html#25-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BA">Create、Join 与放置</a></td>
+<td><a href="03-switch-control.html#233-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96">安装规则</a></td>
+</tr>
+<tr>
+<td>调用</td>
+<td><a href="01-data-plane.html#43-%E9%9B%86%E5%90%88%E9%80%9A%E4%BF%A1%E8%B0%83%E7%94%A8%E6%80%BB%E6%B5%81%E7%A8%8B">五步处理流程</a></td>
+<td>不参与</td>
+<td>不参与</td>
+</tr>
+<tr>
+<td>异常</td>
+<td><a href="01-data-plane.html#10-%E5%9B%9E%E9%80%80%E4%B8%8E%E7%B3%BB%E7%BB%9F%E5%AE%B9%E9%94%99">回退与系统容错</a></td>
+<td><a href="02-cluster-control.html#6-%E7%B3%BB%E7%BB%9F%E7%A8%B3%E5%81%A5%E6%80%A7">系统稳健性</a></td>
+<td><a href="03-switch-control.html#43-%E9%A1%BA%E5%BA%8F%E6%A0%A1%E9%AA%8C%E4%B8%8E%E5%9B%9E%E6%BB%9A">校验与回滚</a></td>
+</tr>
+<tr>
+<td>销毁</td>
+<td><a href="01-data-plane.html#42-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B8%8E%E9%94%80%E6%AF%81">关闭通信组</a></td>
+<td><a href="02-cluster-control.html#26-%E5%B7%A5%E4%BD%9C%E6%B5%81%E7%A8%8B%E8%BF%90%E8%A1%8C%E6%97%B6%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">先主机、后交换机</a></td>
+<td><a href="03-switch-control.html#234-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81">逆序删除</a></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="常用参数">常用参数<a href="#%E5%B8%B8%E7%94%A8%E5%8F%82%E6%95%B0" class="anchor" aria-label="本节链接"></a></h2>
+<div tabindex="0" class="scroll" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>取值</th>
+<th>出处</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据通道</td>
+<td>RoCEv2，UDP 目的端口 4791</td>
+<td><a href="01-data-plane.html#31-%E6%8A%A5%E6%96%87%E6%A0%BC%E5%BC%8F">第 1 册 3.1</a></td>
+</tr>
+<tr>
+<td>数据类型</td>
+<td>FP32、FP16、BF16、FP8（E4M3FN、E5M2）、INT32；INT16、INT8 可选</td>
+<td><a href="01-data-plane.html#31-%E6%8A%A5%E6%96%87%E6%A0%BC%E5%BC%8F">第 1 册 3.1</a></td>
+</tr>
+<tr>
+<td>规约算子</td>
+<td>SUM、MAX、MIN</td>
+<td><a href="01-data-plane.html#31-%E6%8A%A5%E6%96%87%E6%A0%BC%E5%BC%8F">第 1 册 3.1</a></td>
+</tr>
+<tr>
+<td>控制通道</td>
+<td>OpenINC，TCP / TLS 1.3；交换机端口 6675，主机端口 6676</td>
+<td><a href="02-cluster-control.html#313-%E4%BF%A1%E9%81%93">第 2 册 3.1.3</a></td>
+</tr>
+<tr>
+<td>OpenINC 线编码版本</td>
+<td><code>0x0024</code>，与文档版本 v1.2 是两个独立的标识</td>
+<td><a href="02-cluster-control.html#711-%E6%B6%88%E6%81%AF%E5%85%AC%E5%85%B1%E5%A4%B4">第 2 册 7.1.1</a></td>
+</tr>
+<tr>
+<td>超时与周期</td>
+<td>保活、拓扑探索、入组、巡检等的缺省值</td>
+<td><a href="02-cluster-control.html#9-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC">第 2 册 9</a>、<a href="03-switch-control.html#65-%E5%8F%82%E6%95%B0%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC">第 3 册 6.5</a></td>
+</tr>
+</tbody>
+</table>
+</div><p>OpenINC 的 RPC 接口定义与公共头示例不单独构成完整的序列化规范。互通前须约定传输绑定，详见<a href="02-cluster-control.html#313-%E4%BF%A1%E9%81%93">信道</a>与<a href="02-cluster-control.html#712-rpc-%E6%8E%A5%E5%8F%A3%E5%AE%9A%E4%B9%89">RPC 接口定义</a>。</p>
+<h2 id="阅读约定">阅读约定<a href="#%E9%98%85%E8%AF%BB%E7%BA%A6%E5%AE%9A" class="anchor" aria-label="本节链接"></a></h2>
+<ul>
+<li>正文用 <strong>MUST</strong>、<strong>MUST NOT</strong>、<strong>SHOULD</strong>、<strong>MAY</strong> 标明要求等级。</li>
+<li>第 1 册 <a href="01-data-plane.html#66-%E7%AE%97%E6%B3%95%E8%A7%84%E8%8C%83%E6%80%A7%E4%BC%AA%E4%BB%A3%E7%A0%81">6.6</a> 和 <a href="01-data-plane.html#78-%E7%AE%97%E6%B3%95%E8%A7%84%E8%8C%83%E6%80%A7%E4%BC%AA%E4%BB%A3%E7%A0%81">7.8</a> 的伪代码是规范性内容。第 2 册<a href="02-cluster-control.html#7-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83">第 7 节</a>和第 3 册<a href="03-switch-control.html#6-%E7%B3%BB%E7%BB%9F%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%B3%95%E5%8F%82%E8%80%83">第 6 节</a>是实现参考。</li>
+<li>分册插图可点击放大，图下可展开 Mermaid 图和等宽字符图。插图索引见<a href="01-data-plane.html#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">第 1 册</a>、<a href="02-cluster-control.html#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">第 2 册</a>和<a href="03-switch-control.html#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">第 3 册</a>。</li>
+</ul>
+<h2 id="版本目录结构">版本目录结构<a href="#%E7%89%88%E6%9C%AC%E7%9B%AE%E5%BD%95%E7%BB%93%E6%9E%84" class="anchor" aria-label="本节链接"></a></h2>
+<pre><code class="language-text">inc-v1.2/
+├── README.md
+├── docs/
+│   ├── 01-data-plane.md         第 1 册　概况和数据平面
+│   ├── 02-cluster-control.md    第 2 册　控制平面（集群）
+│   └── 03-switch-control.md     第 3 册　控制平面（交换机）
+└── assets/
+    ├── eth-plus.png             联盟标识（浅色背景）
+    ├── eth-plus-dark.png        联盟标识（深色背景）
+    └── figures/                 插图，命名为 inc-&lt;册号&gt;-&lt;图号&gt;.svg
+</code></pre>
+<h2 id="反馈">反馈<a href="#%E5%8F%8D%E9%A6%88" class="anchor" aria-label="本节链接"></a></h2>
+<p>发现错误或有修改建议，请提交 <a href="https://github.com/ETH-PLUS/ETH-PLUS-INC/issues">Issue</a>，并注明文档版本、分册和节号。</p>
+<h2 id="相关工作">相关工作<a href="#%E7%9B%B8%E5%85%B3%E5%B7%A5%E4%BD%9C" class="anchor" aria-label="本节链接"></a></h2>
+<p>三种模式的抽象与分析可参考 <a href="https://arxiv.org/abs/2605.18683">EPIC: Abstraction and Polymorphism of In-Network Collectives on Ethernet</a>。参考文献见各册末尾。</p>
+<h2 id="版权">版权<a href="#%E7%89%88%E6%9D%83" class="anchor" aria-label="本节链接"></a></h2>
+<p>Copyright © 2026 ETH+ Consortium. All rights reserved.</p>
+</article><footer><a href="01-data-plane.html">第 1 册　概况和数据平面 →</a><a href="#top">返回顶部 ↑</a></footer></main></div>
+<dialog aria-label="全文检索"><form method="dialog"><input type="search" placeholder="搜索三册规范，例如 IncManager" aria-label="搜索关键词" autocomplete="off"><button>关闭</button></form><section aria-live="polite"></section></dialog>
+</body></html>

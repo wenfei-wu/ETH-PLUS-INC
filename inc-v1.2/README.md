@@ -94,7 +94,7 @@ OpenINC 的 RPC 接口定义与公共头示例不单独构成完整的序列化�
 
 - 正文用 **MUST**、**MUST NOT**、**SHOULD**、**MAY** 标明要求等级。
 - 第 1 册 [6.6](docs/01-data-plane.md#66-算法规范性伪代码) 和 [7.8](docs/01-data-plane.md#78-算法规范性伪代码) 的伪代码是规范性内容。第 2 册[第 7 节](docs/02-cluster-control.md#7-系统实现方法参考)和第 3 册[第 6 节](docs/03-switch-control.md#6-系统实现方法参考)是实现参考。
-- 分册插图可点击放大，图下可展开 Mermaid 图和等宽字符图。插图索引见[第 1 册](docs/01-data-plane.md#插图索引)、[第 2 册](docs/02-cluster-control.md#插图索引)和[第 3 册](docs/03-switch-control.md#插图索引)。
+- 分册插图可点击放大，图下可展开 LaTeX TikZ 源码和等宽字符图。插图索引见[第 1 册](docs/01-data-plane.md#插图索引)、[第 2 册](docs/02-cluster-control.md#插图索引)和[第 3 册](docs/03-switch-control.md#插图索引)。
 
 ## 版本目录结构
 

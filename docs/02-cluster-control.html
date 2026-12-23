@@ -1228,36 +1228,115 @@ service MessageBusService {                                          // 7.2 节
 </ol>
 <h4 id="图-3-系统初始化建连能力上报拓扑探索">图 3 系统初始化：建连、能力上报、拓扑探索<a href="#%E5%9B%BE-3-%E7%B3%BB%E7%BB%9F%E5%88%9D%E5%A7%8B%E5%8C%96%E5%BB%BA%E8%BF%9E%E8%83%BD%E5%8A%9B%E4%B8%8A%E6%8A%A5%E6%8B%93%E6%89%91%E6%8E%A2%E7%B4%A2" class="anchor" aria-label="本节链接"></a></h4>
 <p>主机与交换机各自发起建连。两侧并列的同类请求及响应在图中分行列出。</p>
-<p><a href="assets/figures/inc-2-03.svg" title="打开原图"><img src="assets/figures/inc-2-03.svg" alt="第 2 册图 3 · 建连与拓扑发现" width="1202" height="1249"></a></p>
+<p><a href="assets/figures/inc-2-03.svg" title="打开原图"><img src="assets/figures/inc-2-03.svg" alt="第 2 册图 3 · 建连与拓扑发现" width="710" height="523"></a></p>
 <p><a href="assets/figures/inc-2-03.svg">放大查看图 3（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
 <details>
-<summary>展开图 3 的原生 Mermaid 图</summary>
-<pre><code class="language-mermaid">sequenceDiagram
-    participant H as CommLib
-    participant O as OpenINC
-    participant N as NetMgmt
-    participant P as Policy
-    participant S as IncAgent
-    S-&gt;&gt;O: (1) connect + Hello
-    H-&gt;&gt;O: connect + Hello
-    O-&gt;&gt;N: (2) INIT_NodeJoin
-    N-&gt;&gt;O: INIT_CapReq
-    O-&gt;&gt;H: CapabilityReq
-    O-&gt;&gt;S: CapabilityReq
-    H--&gt;&gt;O: CapabilityReply
-    S--&gt;&gt;O: CapabilityReply
-    O-&gt;&gt;N: INIT_CapReply
-    Note over N: (3) 写 PHY
-    N-&gt;&gt;O: INIT_LldpSend
-    O-&gt;&gt;H: EmitLldp(port)
-    O-&gt;&gt;S: EmitLldp(port)
-    Note right of S: LLDP out
-    H--&gt;&gt;O: (4) LldpReceived
-    S--&gt;&gt;O: LldpReceived
-    O-&gt;&gt;N: INIT_LldpRecv
-    Note over N: (5) 写 PHY 链路
-    N-&gt;&gt;P: (6) INIT_TopoChanged
-    Note over P: 读取 PHY
+<summary>展开图 3 的 LaTeX TikZ 源码</summary>
+<pre><code class="language-latex">\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  &gt;=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  actorbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.4cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  msglabel/.style={font=\ttfamily\scriptsize, text=textCol, fill=white, inner xsep=2.5pt, inner ysep=1.2pt, above=1.5pt},
+  notepill/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.8pt, font=\ttfamily\scriptsize, inner xsep=4.5pt, inner ysep=2.5pt},
+  stepmark/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\newcommand{\xComm}{0}
+\newcommand{\xOpen}{3.6}
+\newcommand{\xNet}{7.2}
+\newcommand{\xPol}{10.8}
+\newcommand{\xAgent}{14.4}
+\newcommand{\xStep}{16.0}
+
+\newcommand{\seqmsg}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[solidarr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqreply}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[dasharr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqfanout}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \fill[lineCol] (\xOpen, \ry) circle (1.5pt);%
+  \draw[solidarr] (\xOpen, \ry) -- (#2, \ry) node[midway, msglabel] {#4};%
+  \draw[solidarr] (\xOpen, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqfanin}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[dasharr] (#2, \ry) -- (\xOpen, \ry) node[midway, msglabel] {#4};%
+  \draw[dasharr] (#3, \ry) -- (\xOpen, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqnote}[3]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[notepill] at (#2, \ry) {#3};%
+}
+\newcommand{\seqstep}[2]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[stepmark] at (\xStep, \ry) {#2};%
+}
+
+\begin{document}
+
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\yBot{-12.22}
+
+  % Top &amp; bottom actor boxes and lifelines
+  \foreach \x/\lbl [count=\i] in {0/CommLib, 3.6/OpenINC, 7.2/NetMgmt, 10.8/Policy, 14.4/IncAgent} {
+    \node[actorbox] (top-\i) at (\x, 0) {\lbl};
+    \node[actorbox] (bot-\i) at (\x, \yBot) {\lbl};
+    \draw[lifeline] (top-\i.south) -- (bot-\i.north);
+  }
+
+  % Sequence rows (16 rows)
+  \seqmsg{1}{\xAgent}{\xOpen}{connect+Hello}             \seqstep{1}{(1)}
+  \seqmsg{2}{\xComm}{\xOpen}{connect+Hello}
+  \seqmsg{3}{\xOpen}{\xNet}{INIT\_NodeJoin}              \seqstep{3}{(2)}
+  \seqmsg{4}{\xNet}{\xOpen}{INIT\_CapReq}
+  \seqfanout{5}{\xComm}{\xAgent}{CapabilityReq}
+  \seqfanin{6}{\xComm}{\xAgent}{CapabilityReply}
+  \seqreply{7}{\xOpen}{\xNet}{INIT\_CapReply}
+  \seqnote{8}{\xNet}{write PHY}                          \seqstep{8}{(3)}
+  \seqmsg{9}{\xNet}{\xOpen}{INIT\_LldpSend}
+  \seqfanout{10}{\xComm}{\xAgent}{EmitLldp(port)}
+  \seqnote{11}{\xAgent}{LLDP out}
+  \seqfanin{12}{\xComm}{\xAgent}{LldpReceived}           \seqstep{12}{(4)}
+  \seqmsg{13}{\xOpen}{\xNet}{INIT\_LldpRecv}
+  \seqnote{14}{\xNet}{write PHY (Link)}                  \seqstep{14}{(5)}
+  \seqmsg{15}{\xNet}{\xPol}{INIT\_TopoChanged}           \seqstep{15}{(6)}
+  \seqnote{16}{\xPol}{read PHY}
+\end{tikzpicture}
+
+\end{document}
 </code></pre>
 </details>
 <details>
@@ -1314,42 +1393,116 @@ service MessageBusService {                                          // 7.2 节
 </li>
 </ol>
 <h4 id="图-4-通信组创建create-分配-gid各-rank-join双侧配置">图 4 通信组创建：Create 分配 GID、各 rank Join、双侧配置<a href="#%E5%9B%BE-4-%E9%80%9A%E4%BF%A1%E7%BB%84%E5%88%9B%E5%BB%BAcreate-%E5%88%86%E9%85%8D-gid%E5%90%84-rank-join%E5%8F%8C%E4%BE%A7%E9%85%8D%E7%BD%AE" class="anchor" aria-label="本节链接"></a></h4>
-<p><a href="assets/figures/inc-2-04.svg" title="打开原图"><img src="assets/figures/inc-2-04.svg" alt="第 2 册图 4 · 创建与双侧配置" width="1048" height="1482"></a></p>
+<p><a href="assets/figures/inc-2-04.svg" title="打开原图"><img src="assets/figures/inc-2-04.svg" alt="第 2 册图 4 · 创建与双侧配置" width="717" height="836"></a></p>
 <p><a href="assets/figures/inc-2-04.svg">放大查看图 4（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
 <details>
-<summary>展开图 4 的原生 Mermaid 图</summary>
-<pre><code class="language-mermaid">sequenceDiagram
-    participant H as CommLib
-    participant O as OpenINC
-    participant N as NetMgmt
-    participant P as Policy
-    participant S as IncAgent
-    H-&gt;&gt;O: (1) CommCreate
-    O-&gt;&gt;N: CRT_GidReq
-    Note over N: (2) 写 CFG
-    N--&gt;&gt;O: CRT_GidReply
-    O--&gt;&gt;H: Reply(GID)
-    Note over H: 带外分发 GID
-    H-&gt;&gt;O: (3) Join(gid, ep) × N
-    O-&gt;&gt;N: CRT_GroupJoin × N
-    Note over N: (4) 登记并收齐 Join
-    N-&gt;&gt;P: CRT_GroupJoinN
-    Note over P: (5) 读 PHY、VIEW 并分配资源
-    Note over P: (6) 写 CFG 事务
-    P--&gt;&gt;N: CRT_GroupCfg
-    Note over N: (7) 读取 TXN 并生成配置
-    N-&gt;&gt;O: (8) CRT_SwitchCfg
-    O-&gt;&gt;S: 安装规则
-    S--&gt;&gt;O: ack
-    O--&gt;&gt;N: CRT_SwitchCfged
-    N-&gt;&gt;O: (9) CRT_HostCfg
-    O-&gt;&gt;H: HostConfig
-    H--&gt;&gt;O: HostConfigAck
-    O--&gt;&gt;N: CRT_HostCfged
-    Note over N: (10) 更新 CFG
-    N-&gt;&gt;P: CRT_GroupBuilt1
-    N-&gt;&gt;O: CRT_GroupBuilt2
-    O--&gt;&gt;H: (11) JoinReply × N
+<summary>展开图 4 的 LaTeX TikZ 源码</summary>
+<pre><code class="language-latex">\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  &gt;=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  actorbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.4cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  msglabel/.style={font=\ttfamily\scriptsize, text=textCol, fill=white, inner xsep=2.5pt, inner ysep=1.2pt, above=1.5pt},
+  notepill/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.8pt, font=\ttfamily\scriptsize, inner xsep=4.5pt, inner ysep=2.5pt},
+  stepmark/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\newcommand{\xComm}{0}
+\newcommand{\xOpen}{3.6}
+\newcommand{\xNet}{7.2}
+\newcommand{\xPol}{10.8}
+\newcommand{\xAgent}{14.4}
+\newcommand{\xStep}{16.0}
+
+\newcommand{\seqmsg}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[solidarr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqreply}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[dasharr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqnote}[3]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[notepill] at (#2, \ry) {#3};%
+}
+\newcommand{\seqstep}[2]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[stepmark] at (\xStep, \ry) {#2};%
+}
+
+\begin{document}
+
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\yBot{-20.38}
+
+  % Top &amp; bottom actor boxes and lifelines
+  \foreach \x/\lbl [count=\i] in {0/CommLib, 3.6/OpenINC, 7.2/NetMgmt, 10.8/Policy, 14.4/IncAgent} {
+    \node[actorbox] (top-\i) at (\x, 0) {\lbl};
+    \node[actorbox] (bot-\i) at (\x, \yBot) {\lbl};
+    \draw[lifeline] (top-\i.south) -- (bot-\i.north);
+  }
+
+  % Sequence rows (28 rows)
+  \seqmsg{1}{\xComm}{\xOpen}{CommCreate}                 \seqstep{1}{(1)}
+  \seqmsg{2}{\xOpen}{\xNet}{CRT\_GidReq}
+  \seqnote{3}{\xNet}{write CFG (GID)}                    \seqstep{3}{(2)}
+  \seqreply{4}{\xNet}{\xOpen}{CRT\_GidReply}
+  \seqreply{5}{\xOpen}{\xComm}{Reply(GID)}
+  \seqnote{6}{\xComm}{bcast GID (OOB)}
+  \seqmsg{7}{\xComm}{\xOpen}{Join(gid,ep) xN}            \seqstep{7}{(3)}
+  \seqmsg{8}{\xOpen}{\xNet}{CRT\_GroupJoin xN}
+  \seqnote{9}{\xNet}{write CFG (Join)}
+  \seqnote{10}{\xNet}{wait all N}                        \seqstep{10}{(4)}
+  \seqmsg{11}{\xNet}{\xPol}{CRT\_GroupJoinN}
+  \seqnote{12}{\xPol}{read PHY, VIEW}                    \seqstep{12}{(5)}
+  \seqnote{13}{\xPol}{placement+alloc}
+  \seqnote{14}{\xPol}{write CFG txn}                     \seqstep{14}{(6)}
+  \seqmsg{15}{\xPol}{\xNet}{CRT\_GroupCfg}
+  \seqnote{16}{\xNet}{read TXN, build}                   \seqstep{16}{(7)}
+  \seqmsg{17}{\xNet}{\xOpen}{CRT\_SwitchCfg}             \seqstep{17}{(8)}
+  \seqmsg{18}{\xOpen}{\xAgent}{install rules}
+  \seqreply{19}{\xAgent}{\xOpen}{ack}
+  \seqreply{20}{\xOpen}{\xNet}{CRT\_SwitchCfged}
+  \seqmsg{21}{\xNet}{\xOpen}{CRT\_HostCfg}               \seqstep{21}{(9)}
+  \seqmsg{22}{\xOpen}{\xComm}{HostConfig}
+  \seqreply{23}{\xComm}{\xOpen}{HostConfigAck}
+  \seqreply{24}{\xOpen}{\xNet}{CRT\_HostCfged}
+  \seqnote{25}{\xNet}{write CFG (DONE)}                  \seqstep{25}{(10)}
+  \seqmsg{26}{\xNet}{\xPol}{CRT\_GroupBuilt1}
+  \seqmsg{27}{\xNet}{\xOpen}{CRT\_GroupBuilt2}
+  \seqreply{28}{\xOpen}{\xComm}{JoinReply xN}            \seqstep{28}{(11)}
+\end{tikzpicture}
+
+\end{document}
 </code></pre>
 </details>
 <details>
@@ -1411,38 +1564,111 @@ service MessageBusService {                                          // 7.2 节
 <li>全部确认后网络管理子系统写入配置状态（<code>GroupRequest(LEAVE) = DONE</code>）并释放 GID，通过 <code>DSTR_GroupDeled1</code> 类型消息通知用户策略子系统，通过 <code>DSTR_GroupDeled2</code> 类型消息让 OpenINC 子系统对各 rank 的 Leave 各回一次。</li>
 </ol>
 <h4 id="图-5-通信组销毁首个触发收齐回收先主机后交换机">图 5 通信组销毁：首个触发、收齐回收、先主机后交换机<a href="#%E5%9B%BE-5-%E9%80%9A%E4%BF%A1%E7%BB%84%E9%94%80%E6%AF%81%E9%A6%96%E4%B8%AA%E8%A7%A6%E5%8F%91%E6%94%B6%E9%BD%90%E5%9B%9E%E6%94%B6%E5%85%88%E4%B8%BB%E6%9C%BA%E5%90%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA" class="anchor" aria-label="本节链接"></a></h4>
-<p><a href="assets/figures/inc-2-05.svg" title="打开原图"><img src="assets/figures/inc-2-05.svg" alt="第 2 册图 5 · 销毁与逆序回收" width="1084" height="1268"></a></p>
+<p><a href="assets/figures/inc-2-05.svg" title="打开原图"><img src="assets/figures/inc-2-05.svg" alt="第 2 册图 5 · 销毁与逆序回收" width="710" height="706"></a></p>
 <p><a href="assets/figures/inc-2-05.svg">放大查看图 5（SVG）</a> · <a href="#%E6%8F%92%E5%9B%BE%E7%B4%A2%E5%BC%95">插图索引</a></p>
 <details>
-<summary>展开图 5 的原生 Mermaid 图</summary>
-<pre><code class="language-mermaid">sequenceDiagram
-    participant H as CommLib
-    participant O as OpenINC
-    participant N as NetMgmt
-    participant P as Policy
-    participant S as IncAgent
-    H-&gt;&gt;O: (1) 首个 Leave
-    O-&gt;&gt;N: DSTR_GroupLeave
-    Note over N: 进入 TEARING
-    H-&gt;&gt;O: (2) 其余成员 Leave
-    O-&gt;&gt;N: 逐条 DSTR_GroupLeave
-    Note over N: 登记并收齐 Leave
-    N-&gt;&gt;P: (3) DSTR_GroupN
-    Note over P: (4) 读 CFG，提交删除事务
-    P--&gt;&gt;N: DSTR_GroupDel
-    Note over N: (5) 读 TXN，生成删除操作
-    N-&gt;&gt;O: (6) DSTR_HostDel
-    O-&gt;&gt;H: HostConfig DEL
-    H--&gt;&gt;O: Ack
-    O--&gt;&gt;N: DSTR_HostDeled
-    N-&gt;&gt;O: (7) DSTR_SwitchDel
-    O-&gt;&gt;S: 逆序删除
-    S--&gt;&gt;O: ack
-    O--&gt;&gt;N: DSTR_SwitchDeled
-    Note over N: (8) 写 CFG
-    N-&gt;&gt;P: DSTR_GroupDeled1
-    N-&gt;&gt;O: DSTR_GroupDeled2
-    O--&gt;&gt;H: (9) LeaveReply × N
+<summary>展开图 5 的 LaTeX TikZ 源码</summary>
+<pre><code class="language-latex">\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  &gt;=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  actorbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.4cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, -&gt;, shorten &gt;=0.8pt, shorten &lt;=0.5pt},
+  msglabel/.style={font=\ttfamily\scriptsize, text=textCol, fill=white, inner xsep=2.5pt, inner ysep=1.2pt, above=1.5pt},
+  notepill/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.8pt, font=\ttfamily\scriptsize, inner xsep=4.5pt, inner ysep=2.5pt},
+  stepmark/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\newcommand{\xComm}{0}
+\newcommand{\xOpen}{3.6}
+\newcommand{\xNet}{7.2}
+\newcommand{\xPol}{10.8}
+\newcommand{\xAgent}{14.4}
+\newcommand{\xStep}{16.0}
+
+\newcommand{\seqmsg}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[solidarr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqreply}[4]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \draw[dasharr] (#2, \ry) -- (#3, \ry) node[midway, msglabel] {#4};%
+}
+\newcommand{\seqnote}[3]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[notepill] at (#2, \ry) {#3};%
+}
+\newcommand{\seqstep}[2]{%
+  \pgfmathsetmacro{\ry}{-1.08 - (#1-1)*0.68}%
+  \node[stepmark] at (\xStep, \ry) {#2};%
+}
+
+\begin{document}
+
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\yBot{-16.98}
+
+  % Top &amp; bottom actor boxes and lifelines
+  \foreach \x/\lbl [count=\i] in {0/CommLib, 3.6/OpenINC, 7.2/NetMgmt, 10.8/Policy, 14.4/IncAgent} {
+    \node[actorbox] (top-\i) at (\x, 0) {\lbl};
+    \node[actorbox] (bot-\i) at (\x, \yBot) {\lbl};
+    \draw[lifeline] (top-\i.south) -- (bot-\i.north);
+  }
+
+  % Sequence rows (23 rows)
+  \seqmsg{1}{\xComm}{\xOpen}{Leave (first)}              \seqstep{1}{(1)}
+  \seqmsg{2}{\xOpen}{\xNet}{DSTR\_GroupLeave}
+  \seqnote{3}{\xNet}{write CFG (TEAR)}
+  \seqmsg{4}{\xComm}{\xOpen}{Leave xN-1}                 \seqstep{4}{(2)}
+  \seqmsg{5}{\xOpen}{\xNet}{DSTR\_GroupLeave xN}
+  \seqnote{6}{\xNet}{write CFG (LEAVE)}
+  \seqmsg{7}{\xNet}{\xPol}{DSTR\_GroupN}                 \seqstep{7}{(3)}
+  \seqnote{8}{\xPol}{read CFG}
+  \seqnote{9}{\xPol}{write CFG txn}                      \seqstep{9}{(4)}
+  \seqmsg{10}{\xPol}{\xNet}{DSTR\_GroupDel}
+  \seqnote{11}{\xNet}{read TXN, build}                   \seqstep{11}{(5)}
+  \seqmsg{12}{\xNet}{\xOpen}{DSTR\_HostDel}              \seqstep{12}{(6)}
+  \seqmsg{13}{\xOpen}{\xComm}{HostConfig DEL}
+  \seqreply{14}{\xComm}{\xOpen}{Ack}
+  \seqreply{15}{\xOpen}{\xNet}{DSTR\_HostDeled}
+  \seqmsg{16}{\xNet}{\xOpen}{DSTR\_SwitchDel}            \seqstep{16}{(7)}
+  \seqmsg{17}{\xOpen}{\xAgent}{del (reverse)}
+  \seqreply{18}{\xAgent}{\xOpen}{ack}
+  \seqreply{19}{\xOpen}{\xNet}{DSTR\_SwitchDeled}
+  \seqnote{20}{\xNet}{write CFG (DONE)}                  \seqstep{20}{(8)}
+  \seqmsg{21}{\xNet}{\xPol}{DSTR\_GroupDeled1}
+  \seqmsg{22}{\xNet}{\xOpen}{DSTR\_GroupDeled2}
+  \seqreply{23}{\xOpen}{\xComm}{LeaveReply xN}           \seqstep{23}{(9)}
+\end{tikzpicture}
+
+\end{document}
 </code></pre>
 </details>
 <details>

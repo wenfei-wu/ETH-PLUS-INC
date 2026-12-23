@@ -420,35 +420,118 @@ pkt ──► INC_FLOW_MATCH (sip, dip, dest_qp, opcode) ──► call_profile_
 [放大查看图 2（SVG）](../assets/figures/inc-3-02.svg) · [插图索引](#插图索引)
 
 <details>
-<summary>展开图 2 的原生 Mermaid 图</summary>
+<summary>展开图 2 的 LaTeX TikZ 源码</summary>
 
-```mermaid
-sequenceDiagram
-    participant M as IncManager
-    participant C as OpenIncCli
-    participant O as IncOrch
-    participant S as AsicSync
-    participant E as IncEngine
-    Note over C: (1) 载入配置，写 APPL
-    O->>S: (2) BOOT_CapQuery
-    S->>E: SAI 查询能力和端口
-    E-->>S: caps, ports
-    Note over S: 写 ASIC 物理状态
-    S-->>O: BOOT_CapReply
-    Note over O: (3) 读 ASIC，写 STATE
-    O->>C: BOOT_Ready
-    C->>M: (4) Hello
-    M-->>C: HelloReply
-    C->>M: (5) EchoRequest
-    M-->>C: EchoReply
-    O->>S: (6) EVT_PortProbe
-    S->>E: 查询端口状态
-    E-->>S: oper = DOWN
-    Note over S: 写 ASIC 端口状态
-    S-->>O: EVT_PortChanged
-    Note over O: 更新 STATE
-    O->>C: (7) EVT_PortStatus
-    C->>M: AsyncEvent(PORT)
+```latex
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.45cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  notebox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, ->},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, ->},
+  msg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=textCol},
+  stepnum/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\xIM{0}
+  \def\xCLI{3.6}
+  \def\xORCH{7.2}
+  \def\xSYNC{10.8}
+  \def\xENG{14.4}
+  \def\xSTEP{16.0}
+  \def\yBOT{-17.15}
+
+  % Top actor boxes
+  \node[ctrlbox] (im)   at (\xIM, 0)   {IncManager};
+  \node[ctrlbox] (cli)  at (\xCLI, 0)  {OpenIncCli};
+  \node[ctrlbox] (orch) at (\xORCH, 0) {IncOrch};
+  \node[ctrlbox] (sync) at (\xSYNC, 0) {AsicSync};
+  \node[ctrlbox] (eng)  at (\xENG, 0)  {IncEngine};
+
+  % Lifelines on background layer
+  \begin{pgfonlayer}{background}
+    \draw[lifeline] (im.south)   -- (\xIM, \yBOT);
+    \draw[lifeline] (cli.south)  -- (\xCLI, \yBOT);
+    \draw[lifeline] (orch.south) -- (\xORCH, \yBOT);
+    \draw[lifeline] (sync.south) -- (\xSYNC, \yBOT);
+    \draw[lifeline] (eng.south)  -- (\xENG, \yBOT);
+  \end{pgfonlayer}
+
+  % (1) Local bootstrap
+  \node[notebox] at (\xCLI, -1.15) {load config\\write APPL (ip)};
+  \node[stepnum] at (\xSTEP, -1.15) {(1)};
+
+  % (2) Capability query
+  \draw[solidarr] (\xORCH, -2.15) -- (\xSYNC, -2.15) node[msg] {BOOT\_CapQuery};
+  \node[stepnum] at (\xSTEP, -2.15) {(2)};
+
+  \draw[solidarr] (\xSYNC, -2.90) -- (\xENG, -2.90) node[msg] {SAI get caps/ports};
+  \draw[dasharr]  (\xENG, -3.65)  -- (\xSYNC, -3.65) node[msg] {caps, ports};
+  \node[notebox] at (\xSYNC, -4.40) {write ASIC (phys)};
+  \draw[dasharr]  (\xSYNC, -5.25) -- (\xORCH, -5.25) node[msg] {BOOT\_CapReply};
+
+  % (3) Relay physical state & ready
+  \node[notebox] at (\xORCH, -6.15) {read ASIC (phys)\\write STATE};
+  \node[stepnum] at (\xSTEP, -6.15) {(3)};
+
+  \draw[solidarr] (\xORCH, -7.15) -- (\xCLI, -7.15) node[msg] {BOOT\_Ready};
+
+  % (4) Node join (Hello)
+  \draw[solidarr] (\xCLI, -7.95) -- (\xIM, -7.95) node[msg] {Hello};
+  \node[stepnum] at (\xSTEP, -7.95) {(4)};
+  \draw[dasharr]  (\xIM, -8.70)  -- (\xCLI, -8.70) node[msg] {HelloReply};
+
+  % (5) Keepalive (Echo)
+  \draw[solidarr] (\xCLI, -9.50)  -- (\xIM, -9.50) node[msg] {EchoRequest};
+  \node[stepnum] at (\xSTEP, -9.50) {(5)};
+  \draw[dasharr]  (\xIM, -10.25)  -- (\xCLI, -10.25) node[msg] {EchoReply};
+
+  % (6) Port liveness probe
+  \draw[solidarr] (\xORCH, -11.10) -- (\xSYNC, -11.10) node[msg] {EVT\_PortProbe};
+  \node[stepnum] at (\xSTEP, -11.10) {(6)};
+
+  \draw[solidarr] (\xSYNC, -11.85) -- (\xENG, -11.85) node[msg] {SAI get port oper};
+  \draw[dasharr]  (\xENG, -12.60)  -- (\xSYNC, -12.60) node[msg] {oper=DOWN};
+  \node[notebox] at (\xSYNC, -13.35) {write ASIC (port)};
+  \draw[solidarr] (\xSYNC, -14.20) -- (\xORCH, -14.20) node[msg] {EVT\_PortChanged};
+  \node[notebox] at (\xORCH, -14.95) {write STATE (port)};
+
+  % (7) Port status upward propagation
+  \draw[solidarr] (\xORCH, -15.80) -- (\xCLI, -15.80) node[msg] {EVT\_PortStatus};
+  \node[stepnum] at (\xSTEP, -15.80) {(7)};
+  \draw[solidarr] (\xCLI, -16.55)  -- (\xIM, -16.55) node[msg] {AsyncEvent(PORT)};
+\end{tikzpicture}
+\end{document}
 ```
 
 </details>
@@ -516,24 +599,103 @@ IncManager          OpenIncCli              IncOrch              AsicSync       
 [放大查看图 3（SVG）](../assets/figures/inc-3-03.svg) · [插图索引](#插图索引)
 
 <details>
-<summary>展开图 3 的原生 Mermaid 图</summary>
+<summary>展开图 3 的 LaTeX TikZ 源码</summary>
 
-```mermaid
-sequenceDiagram
-    participant M as IncManager
-    participant C as OpenIncCli
-    participant O as IncOrch
-    participant S as AsicSync
-    participant E as IncEngine
-    M->>C: (1) CapabilityRequest
-    Note over C: (2) 读 STATE（不经 IncOrch/AsicSync）
-    C-->>M: CapabilityReply
-    M->>C: (3) EmitLldp(port)
-    C->>E: (4) 经 netdev 发出 LLDP 帧
-    Note right of E: -> neighbor
-    E-->>C: 收到邻居的 LLDP 帧
-    C->>M: (5) AsyncEvent(LLDP)
-    Note over M: (6) 按 LLDP_INTERVAL 重复
+```latex
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.45cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  notebox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, ->},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, ->},
+  msg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=textCol},
+  crossmsg/.style={midway, above=2pt, fill=white, inner sep=2pt, font=\ttfamily\scriptsize, text=textCol},
+  stepnum/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\xIM{0}
+  \def\xCLI{3.6}
+  \def\xORCH{7.2}
+  \def\xSYNC{10.8}
+  \def\xENG{14.4}
+  \def\xSTEP{16.0}
+  \def\yBOT{-8.20}
+
+  % Top actor boxes (all 5 lifelines kept to show OpenIncCli bypasses IncOrch & AsicSync)
+  \node[ctrlbox] (im)   at (\xIM, 0)   {IncManager};
+  \node[ctrlbox] (cli)  at (\xCLI, 0)  {OpenIncCli};
+  \node[ctrlbox] (orch) at (\xORCH, 0) {IncOrch};
+  \node[ctrlbox] (sync) at (\xSYNC, 0) {AsicSync};
+  \node[ctrlbox] (eng)  at (\xENG, 0)  {IncEngine};
+
+  % Lifelines on background layer
+  \begin{pgfonlayer}{background}
+    \draw[lifeline] (im.south)   -- (\xIM, \yBOT);
+    \draw[lifeline] (cli.south)  -- (\xCLI, \yBOT);
+    \draw[lifeline] (orch.south) -- (\xORCH, \yBOT);
+    \draw[lifeline] (sync.south) -- (\xSYNC, \yBOT);
+    \draw[lifeline] (eng.south)  -- (\xENG, \yBOT);
+  \end{pgfonlayer}
+
+  % (1)-(2) Capability request & reply
+  \draw[solidarr] (\xIM, -1.10)  -- (\xCLI, -1.10) node[msg] {CapabilityRequest};
+  \node[stepnum] at (\xSTEP, -1.10) {(1)};
+
+  \node[notebox] at (\xCLI, -1.85) {read STATE};
+  \node[stepnum] at (\xSTEP, -1.85) {(2)};
+
+  \draw[dasharr] (\xCLI, -2.70) -- (\xIM, -2.70) node[msg] {CapabilityReply};
+
+  % (3)-(4) LLDP emit & tx via netdev (bypassing IncOrch & AsicSync)
+  \draw[solidarr] (\xIM, -3.60) -- (\xCLI, -3.60) node[msg] {EmitLldp(port)};
+  \node[stepnum] at (\xSTEP, -3.60) {(3)};
+
+  \draw[solidarr] (\xCLI, -4.45) -- (\xENG, -4.45) node[crossmsg] {LLDP frame out via netdev};
+  \node[stepnum] at (\xSTEP, -4.45) {(4)};
+
+  \node[notebox, anchor=west, inner xsep=3pt, inner ysep=2pt] at (14.52, -5.15) {-> neighbor};
+
+  % (5) LLDP rx from neighbor & AsyncEvent
+  \draw[solidarr] (\xENG, -5.90) -- (\xCLI, -5.90) node[crossmsg] {LLDP frame in from neighbor};
+
+  \draw[solidarr] (\xCLI, -6.65) -- (\xIM, -6.65) node[msg] {AsyncEvent(LLDP)};
+  \node[stepnum] at (\xSTEP, -6.65) {(5)};
+
+  % (6) Periodic re-discovery driven by IncManager
+  \node[notebox] at (\xIM, -7.50) {every LLDP\_INTERVAL};
+  \node[stepnum] at (\xSTEP, -7.50) {(6)};
+\end{tikzpicture}
+\end{document}
 ```
 
 </details>
@@ -586,40 +748,139 @@ IncManager 为一个通信组向本机下发的配置，按[《控制平面（�
 [放大查看图 4（SVG）](../assets/figures/inc-3-04.svg) · [插图索引](#插图索引)
 
 <details>
-<summary>展开图 4 的原生 Mermaid 图</summary>
+<summary>展开图 4 的 LaTeX TikZ 源码</summary>
 
-```mermaid
-sequenceDiagram
-    participant M as IncManager
-    participant C as OpenIncCli
-    participant O as IncOrch
-    participant S as AsicSync
-    participant E as IncEngine
-    M->>C: (1) ApplyRules(RB)
-    Note over C: 写入 APPL
-    C->>O: (2) GRP_ApplWritten
-    Note over O: (3) 校验、拆解并写 ASIC
-    O->>S: GRP_AsicWritten
-    Note over S: 读 ASIC
-    S->>E: (4) SAI create / set
-    alt 批次成功
-        E-->>S: OK, oid
-        Note over S: 写 ASIC 执行状态
-        S-->>O: GRP_AsicDone
-        Note over O: (5) 写 APPL 执行状态
-        O-->>C: GRP_Done
-        C-->>M: (6) RuleBatchAck
-        Note over M,C: (7) 依次处理 CTX、EP、TBL
-    else 批次失败
-        E-->>S: (8) FAIL
-        Note over S: 写 ASIC 执行状态
-        S->>O: EVT_AsicFault
-        Note over O: 回滚本批，写 APPL 失败状态
-        O->>C: (9) EVT_Async
-        C->>M: AsyncEvent(FAULT)
-        O-->>C: GRP_Done(FAILED)
-        C-->>M: RuleBatchAck(FAIL)
-    end
+```latex
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+\definecolor{errFill}{HTML}{FFF5F5}
+\definecolor{errStroke}{HTML}{C04848}
+\definecolor{errText}{HTML}{8B2323}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.45cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  notebox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  errnote/.style={draw=errStroke, fill=white, text=errText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, ->},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, ->},
+  errsolid/.style={draw=errStroke, line width=0.9pt, ->},
+  errdash/.style={draw=errStroke, line width=0.85pt, dashed, ->},
+  msg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=textCol},
+  errmsg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=errText},
+  stepnum/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\xIM{0}
+  \def\xCLI{3.6}
+  \def\xORCH{7.2}
+  \def\xSYNC{10.8}
+  \def\xENG{14.4}
+  \def\xSTEP{16.0}
+  \def\yBOT{-20.55}
+
+  % Top actor boxes
+  \node[ctrlbox] (im)   at (\xIM, 0)   {IncManager};
+  \node[ctrlbox] (cli)  at (\xCLI, 0)  {OpenIncCli};
+  \node[ctrlbox] (orch) at (\xORCH, 0) {IncOrch};
+  \node[ctrlbox] (sync) at (\xSYNC, 0) {AsicSync};
+  \node[ctrlbox] (eng)  at (\xENG, 0)  {IncEngine};
+
+  % Failure branch frame & lifelines on background layer
+  \begin{pgfonlayer}{background}
+    \draw[draw=errStroke, fill=errFill, dashed, rounded corners=3pt, line width=0.85pt]
+      (-1.55, -12.85) rectangle (15.65, -20.00);
+    \draw[lifeline] (im.south)   -- (\xIM, \yBOT);
+    \draw[lifeline] (cli.south)  -- (\xCLI, \yBOT);
+    \draw[lifeline] (orch.south) -- (\xORCH, \yBOT);
+    \draw[lifeline] (sync.south) -- (\xSYNC, \yBOT);
+    \draw[lifeline] (eng.south)  -- (\xENG, \yBOT);
+  \end{pgfonlayer}
+
+  % (1)-(4) Downward installation pipeline
+  \draw[solidarr] (\xIM, -1.05) -- (\xCLI, -1.05) node[msg] {ApplyRules(RB)};
+  \node[stepnum] at (\xSTEP, -1.05) {(1)};
+
+  \node[notebox] at (\xCLI, -1.80) {write APPL (rb)};
+
+  \draw[solidarr] (\xCLI, -2.65) -- (\xORCH, -2.65) node[msg] {GRP\_ApplWritten};
+  \node[stepnum] at (\xSTEP, -2.65) {(2)};
+
+  \node[notebox] at (\xORCH, -3.75) {read APPL\\check, decompose\\write ASIC};
+  \node[stepnum] at (\xSTEP, -3.75) {(3)};
+
+  \draw[solidarr] (\xORCH, -4.90) -- (\xSYNC, -4.90) node[msg] {GRP\_AsicWritten};
+
+  \node[notebox] at (\xSYNC, -5.65) {read ASIC};
+
+  \draw[solidarr] (\xSYNC, -6.50) -- (\xENG, -6.50) node[msg] {SAI create/set};
+  \node[stepnum] at (\xSTEP, -6.50) {(4)};
+
+  % (5)-(7) Success branch
+  \draw[dasharr]  (\xENG, -7.25)  -- (\xSYNC, -7.25) node[msg] {status=OK, oid};
+  \node[notebox] at (\xSYNC, -8.00) {write ASIC (oper)};
+  \draw[dasharr]  (\xSYNC, -8.85) -- (\xORCH, -8.85) node[msg] {GRP\_AsicDone};
+
+  \node[notebox] at (\xORCH, -9.60) {write APPL (oper)};
+  \node[stepnum] at (\xSTEP, -9.60) {(5)};
+
+  \draw[dasharr]  (\xORCH, -10.45) -- (\xCLI, -10.45) node[msg] {GRP\_Done};
+
+  \draw[dasharr]  (\xCLI, -11.20)  -- (\xIM, -11.20) node[msg] {RuleBatchAck};
+  \node[stepnum] at (\xSTEP, -11.20) {(6)};
+
+  \node[notebox] at (\xIM, -12.00) {repeat: CTX, EP, TBL};
+  \node[stepnum] at (\xSTEP, -12.00) {(7)};
+
+  % (8)-(9) Failure branch badge & sequence
+  \node[draw=errStroke, fill=white, text=errText, rounded corners=2pt, line width=0.7pt,
+        font=\ttfamily\scriptsize\bfseries, inner xsep=4pt, inner ysep=1.5pt, anchor=west]
+        at (-1.35, -12.85) {[failure branch]};
+
+  \draw[errdash]  (\xENG, -13.70)  -- (\xSYNC, -13.70) node[errmsg] {status=FAIL};
+  \node[stepnum, text=errText] at (\xSTEP, -13.70) {(8)};
+
+  \node[errnote] at (\xSYNC, -14.45) {write ASIC (oper)};
+
+  \draw[errsolid] (\xSYNC, -15.30) -- (\xORCH, -15.30) node[errmsg] {EVT\_AsicFault};
+
+  \node[errnote] at (\xORCH, -16.20) {rollback batch\\write APPL (FAILED)};
+
+  \draw[errsolid] (\xORCH, -17.20) -- (\xCLI, -17.20) node[errmsg] {EVT\_Async};
+  \node[stepnum, text=errText] at (\xSTEP, -17.20) {(9)};
+
+  \draw[errsolid] (\xCLI, -17.95)  -- (\xIM, -17.95) node[errmsg] {AsyncEvent(FAULT)};
+  \draw[errdash]  (\xORCH, -18.70) -- (\xCLI, -18.70) node[errmsg] {GRP\_Done(FAILED)};
+  \draw[errdash]  (\xCLI, -19.45)  -- (\xIM, -19.45) node[errmsg] {RuleBatchAck(FAIL)};
+\end{tikzpicture}
+\end{document}
 ```
 
 </details>
@@ -691,28 +952,111 @@ IncManager          OpenIncCli              IncOrch              AsicSync       
 [放大查看图 5（SVG）](../assets/figures/inc-3-05.svg) · [插图索引](#插图索引)
 
 <details>
-<summary>展开图 5 的原生 Mermaid 图</summary>
+<summary>展开图 5 的 LaTeX TikZ 源码</summary>
 
-```mermaid
-sequenceDiagram
-    participant M as IncManager
-    participant C as OpenIncCli
-    participant O as IncOrch
-    participant S as AsicSync
-    participant E as IncEngine
-    M->>C: (1) ApplyRules(del TBL)
-    Note over C: 删除 APPL 表项
-    C->>O: (2) DEL_ApplDeleted
-    Note over O: (3) 读映射，计数并标记
-    O->>S: DEL_AsicDeleted
-    Note over S: 读取 oid
-    S->>E: (4) SAI remove
-    E-->>S: status
-    S-->>O: DEL_AsicDone
-    Note over O: (5) 删除 ASIC 行
-    O-->>C: DEL_Done
-    C-->>M: (6) RuleBatchAck
-    Note over M,C: (7) 依次处理 EP、CTX、RB
+```latex
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.45cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  notebox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, ->},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, ->},
+  msg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=textCol},
+  stepnum/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\xIM{0}
+  \def\xCLI{3.6}
+  \def\xORCH{7.2}
+  \def\xSYNC{10.8}
+  \def\xENG{14.4}
+  \def\xSTEP{16.0}
+  \def\yBOT{-11.45}
+
+  % Top actor boxes
+  \node[ctrlbox] (im)   at (\xIM, 0)   {IncManager};
+  \node[ctrlbox] (cli)  at (\xCLI, 0)  {OpenIncCli};
+  \node[ctrlbox] (orch) at (\xORCH, 0) {IncOrch};
+  \node[ctrlbox] (sync) at (\xSYNC, 0) {AsicSync};
+  \node[ctrlbox] (eng)  at (\xENG, 0)  {IncEngine};
+
+  % Lifelines on background layer
+  \begin{pgfonlayer}{background}
+    \draw[lifeline] (im.south)   -- (\xIM, \yBOT);
+    \draw[lifeline] (cli.south)  -- (\xCLI, \yBOT);
+    \draw[lifeline] (orch.south) -- (\xORCH, \yBOT);
+    \draw[lifeline] (sync.south) -- (\xSYNC, \yBOT);
+    \draw[lifeline] (eng.south)  -- (\xENG, \yBOT);
+  \end{pgfonlayer}
+
+  % (1) Delete RuleBatch
+  \draw[solidarr] (\xIM, -1.05) -- (\xCLI, -1.05) node[msg] {ApplyRules(del TBL)};
+  \node[stepnum] at (\xSTEP, -1.05) {(1)};
+
+  % (2) Delete APPL_DB
+  \node[notebox] at (\xCLI, -1.80) {delete APPL (tbl)};
+  \draw[solidarr] (\xCLI, -2.65) -- (\xORCH, -2.65) node[msg] {DEL\_ApplDeleted};
+  \node[stepnum] at (\xSTEP, -2.65) {(2)};
+
+  % (3) Derive ASIC rows, refcount, mark DELETE_PENDING
+  \node[notebox] at (\xORCH, -3.55) {read ASIC (map)\\refcount, mark};
+  \node[stepnum] at (\xSTEP, -3.55) {(3)};
+
+  \draw[solidarr] (\xORCH, -4.55) -- (\xSYNC, -4.55) node[msg] {DEL\_AsicDeleted};
+
+  % (4) SAI remove
+  \node[notebox] at (\xSYNC, -5.30) {read ASIC (oid)};
+  \draw[solidarr] (\xSYNC, -6.15) -- (\xENG, -6.15) node[msg] {SAI remove};
+  \node[stepnum] at (\xSTEP, -6.15) {(4)};
+
+  \draw[dasharr] (\xENG, -6.90)  -- (\xSYNC, -6.90) node[msg] {status};
+  \draw[dasharr] (\xSYNC, -7.65) -- (\xORCH, -7.65) node[msg] {DEL\_AsicDone};
+
+  % (5) Delete ASIC_DB rows & map
+  \node[notebox] at (\xORCH, -8.40) {delete ASIC rows};
+  \node[stepnum] at (\xSTEP, -8.40) {(5)};
+
+  \draw[dasharr] (\xORCH, -9.25) -- (\xCLI, -9.25) node[msg] {DEL\_Done};
+
+  % (6) RuleBatchAck
+  \draw[dasharr] (\xCLI, -10.00) -- (\xIM, -10.00) node[msg] {RuleBatchAck};
+  \node[stepnum] at (\xSTEP, -10.00) {(6)};
+
+  % (7) Repeat remaining categories in reverse order
+  \node[notebox] at (\xIM, -10.80) {repeat: EP, CTX, RB};
+  \node[stepnum] at (\xSTEP, -10.80) {(7)};
+\end{tikzpicture}
+\end{document}
 ```
 
 </details>
@@ -769,24 +1113,101 @@ IncManager          OpenIncCli              IncOrch              AsicSync       
 [放大查看图 6（SVG）](../assets/figures/inc-3-06.svg) · [插图索引](#插图索引)
 
 <details>
-<summary>展开图 6 的原生 Mermaid 图</summary>
+<summary>展开图 6 的 LaTeX TikZ 源码</summary>
 
-```mermaid
-sequenceDiagram
-    participant M as IncManager
-    participant C as OpenIncCli
-    participant O as IncOrch
-    participant S as AsicSync
-    participant E as IncEngine
-    M->>C: (1) ReadState(filter)
-    C->>O: (2) CHK_Request
-    O->>S: CHK_AsicRead
-    S->>E: (3) SAI get · 全部 INC 对象
-    E-->>S: objects
-    S-->>O: CHK_AsicReply × N
-    Note over O: (4) 反向合成
-    O-->>C: CHK_Reply × N
-    C-->>M: (5) ReadStateReply × N
+```latex
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{xeCJK}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds,decorations.pathreplacing,shapes.geometric}
+\setmainfont{Microsoft YaHei}
+\setsansfont{Microsoft YaHei}
+\setmonofont{Consolas}
+\setCJKmainfont{Microsoft YaHei}
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+
+\definecolor{boxFill}{HTML}{EAF6FF}
+\definecolor{boxStroke}{HTML}{2873AA}
+\definecolor{ctrlFill}{HTML}{E4F1FF}
+\definecolor{ctrlStroke}{HTML}{2373AE}
+\definecolor{ctrlText}{HTML}{103C63}
+\definecolor{dataFill}{HTML}{D9F7F2}
+\definecolor{dataStroke}{HTML}{138579}
+\definecolor{dataText}{HTML}{075448}
+\definecolor{grpFill}{HTML}{F7FAFC}
+\definecolor{grpStroke}{HTML}{7FA4C0}
+\definecolor{lineCol}{HTML}{305A77}
+\definecolor{textCol}{HTML}{103555}
+\definecolor{mutedCol}{HTML}{4A6B82}
+\definecolor{bandFill}{HTML}{F2F7FB}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\sffamily\small, text=textCol},
+  ctrlbox/.style={draw=ctrlStroke, fill=ctrlFill, text=ctrlText, rounded corners=2pt, line width=1pt, align=center, minimum width=2.45cm, minimum height=0.72cm, font=\sffamily\small\bfseries},
+  notebox/.style={draw=dataStroke, fill=dataFill, text=dataText, rounded corners=2pt, line width=0.75pt, font=\ttfamily\scriptsize, align=center, inner xsep=4pt, inner ysep=2.5pt},
+  lifeline/.style={draw=grpStroke, line width=0.8pt},
+  solidarr/.style={draw=lineCol, line width=0.9pt, ->},
+  dasharr/.style={draw=lineCol, line width=0.85pt, dashed, ->},
+  msg/.style={midway, above=1.5pt, font=\ttfamily\scriptsize, text=textCol},
+  stepnum/.style={anchor=west, font=\sffamily\footnotesize\bfseries, text=ctrlText},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \def\xIM{0}
+  \def\xCLI{3.6}
+  \def\xORCH{7.2}
+  \def\xSYNC{10.8}
+  \def\xENG{14.4}
+  \def\xSTEP{16.0}
+  \def\yBOT{-7.80}
+
+  % Top actor boxes
+  \node[ctrlbox] (im)   at (\xIM, 0)   {IncManager};
+  \node[ctrlbox] (cli)  at (\xCLI, 0)  {OpenIncCli};
+  \node[ctrlbox] (orch) at (\xORCH, 0) {IncOrch};
+  \node[ctrlbox] (sync) at (\xSYNC, 0) {AsicSync};
+  \node[ctrlbox] (eng)  at (\xENG, 0)  {IncEngine};
+
+  % Lifelines on background layer
+  \begin{pgfonlayer}{background}
+    \draw[lifeline] (im.south)   -- (\xIM, \yBOT);
+    \draw[lifeline] (cli.south)  -- (\xCLI, \yBOT);
+    \draw[lifeline] (orch.south) -- (\xORCH, \yBOT);
+    \draw[lifeline] (sync.south) -- (\xSYNC, \yBOT);
+    \draw[lifeline] (eng.south)  -- (\xENG, \yBOT);
+  \end{pgfonlayer}
+
+  % (1) ReadState request
+  \draw[solidarr] (\xIM, -1.05) -- (\xCLI, -1.05) node[msg] {ReadState(filter)};
+  \node[stepnum] at (\xSTEP, -1.05) {(1)};
+
+  % (2) CHK_Request & CHK_AsicRead
+  \draw[solidarr] (\xCLI, -1.80)  -- (\xORCH, -1.80) node[msg] {CHK\_Request};
+  \node[stepnum] at (\xSTEP, -1.80) {(2)};
+
+  \draw[solidarr] (\xORCH, -2.55) -- (\xSYNC, -2.55) node[msg] {CHK\_AsicRead};
+
+  % (3) SAI readback
+  \draw[solidarr] (\xSYNC, -3.30) -- (\xENG, -3.30) node[msg] {SAI get (all INC)};
+  \node[stepnum] at (\xSTEP, -3.30) {(3)};
+
+  \draw[dasharr] (\xENG, -4.05)  -- (\xSYNC, -4.05) node[msg] {objects};
+  \draw[dasharr] (\xSYNC, -4.80) -- (\xORCH, -4.80) node[msg] {CHK\_AsicReply xN};
+
+  % (4) Reverse recomposition
+  \node[notebox] at (\xORCH, -5.55) {recompose};
+  \node[stepnum] at (\xSTEP, -5.55) {(4)};
+
+  \draw[dasharr] (\xORCH, -6.40) -- (\xCLI, -6.40) node[msg] {CHK\_Reply xN};
+
+  % (5) Streaming ReadStateReply
+  \draw[dasharr] (\xCLI, -7.15) -- (\xIM, -7.15) node[msg] {ReadStateReply xN};
+  \node[stepnum] at (\xSTEP, -7.15) {(5)};
+\end{tikzpicture}
+\end{document}
 ```
 
 </details>

@@ -34,7 +34,7 @@ dest.mkdir(exist_ok=True)
 if (dest/'assets').exists():
     shutil.rmtree(dest/'assets')
 for p in (src/'assets').rglob('*'):
-    if p.is_file() and p.suffix in {'.svg','.png'} and p.name!='eth-plus-dark.png':
+    if p.is_file() and p.suffix in {'.svg','.png','.pdf'} and p.name!='eth-plus-dark.png':
         t=dest/p.relative_to(src)
         t.parent.mkdir(exist_ok=True,parents=True)
         shutil.copyfile(p,t)
